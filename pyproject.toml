@@ -1,0 +1,9 @@
+[project]
+name = "ppa-risk-engine"
+version = "0.1.0"
+description = "Data Center Power Procurement & PPA Financial Risk Engine"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
