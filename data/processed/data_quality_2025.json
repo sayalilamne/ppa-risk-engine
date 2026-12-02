@@ -1,0 +1,105 @@
+{
+  "year": 2025,
+  "prices": {
+    "rows_raw": 87620,
+    "duplicate_values_dropped": 0,
+    "hours_outside_model_year_dropped": 2,
+    "missing_hours_before_fill": {
+      "hub_congestion": 0,
+      "hub_energy": 0,
+      "hub_lmp": 0,
+      "hub_loss": 0,
+      "load_congestion": 0,
+      "load_energy": 0,
+      "load_lmp": 0,
+      "load_loss": 0
+    },
+    "missing_hours_after_fill": {
+      "hub_congestion": 0,
+      "hub_energy": 0,
+      "hub_lmp": 0,
+      "hub_loss": 0,
+      "load_congestion": 0,
+      "load_energy": 0,
+      "load_lmp": 0,
+      "load_loss": 0,
+      "basis": 0
+    },
+    "hours_in_model_year": 8760
+  },
+  "wind_calibration": {
+    "raw_net_cf": 0.15405594764091562,
+    "speed_scale_factor": 1.3341905239863912,
+    "calibrated_net_cf": 0.28,
+    "mean_speed_100m_raw_ms": 5.505078767123288
+  },
+  "checks": [
+    {
+      "name": "8,760 hours in model year",
+      "passed": true,
+      "detail": "8760 rows"
+    },
+    {
+      "name": "No duplicate hours",
+      "passed": true,
+      "detail": "index unique"
+    },
+    {
+      "name": "No missing values",
+      "passed": true,
+      "detail": "0 missing cells"
+    },
+    {
+      "name": "Prices within CAISO bid limits (-150 to 2,000 $/MWh)",
+      "passed": true,
+      "detail": "min -40.48, max 117.52"
+    },
+    {
+      "name": "LMP = energy + congestion + loss (hub)",
+      "passed": true,
+      "detail": "max gap 0.0000"
+    },
+    {
+      "name": "Hub and load zone prices move together (corr > 0.9)",
+      "passed": true,
+      "detail": "corr 0.995"
+    },
+    {
+      "name": "Solar is zero at night (22:00-03:59)",
+      "passed": true,
+      "detail": "max night output 0.0000"
+    },
+    {
+      "name": "Solar and wind output within 0-1 per MW",
+      "passed": true,
+      "detail": "range checked"
+    },
+    {
+      "name": "Solar annual yield within 10% of PVGIS cross-check",
+      "passed": true,
+      "detail": "model 2,819 vs PVGIS 2,880 MWh/MW-ac"
+    },
+    {
+      "name": "Load peaks at 250 MW",
+      "passed": true,
+      "detail": "peak 250.0 MW"
+    }
+  ],
+  "solar_capacity_factor_ac": 0.32178790291082415,
+  "load": {
+    "peak_mw": 250.0,
+    "mean_mw": 207.86819132668802,
+    "min_mw": 194.6046644932469,
+    "load_factor": 0.8314727653067521,
+    "annual_mwh": 1820925.356021787
+  },
+  "basis": {
+    "mean_basis": 2.193216455479452,
+    "std_basis": 2.207306633571283,
+    "p05_basis": -0.02020149999999966,
+    "p95_basis": 6.23562099999999,
+    "share_hours_load_above_hub": 0.9471461187214611,
+    "mean_congestion_diff": 1.2245771529680365,
+    "mean_loss_diff": 0.9686392043378996
+  }
+}

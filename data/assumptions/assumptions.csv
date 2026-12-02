@@ -1,0 +1,30 @@
+id,parameter,value,unit,tag,source,source_year,used_in,note
+A01,Reference year,2025,year,user-supplied,Model design,2025,All,Same calendar year for prices and weather so hourly correlations are real
+A02,Facility peak demand,250,MW,illustrative,Project brief,,Load,250 MW is the annual PEAK; hourly load is lower most of the time
+A03,IT load share of peak,0.78,fraction,illustrative,Model design,,Load,IT load before cooling overhead
+A04,PUE in cool weather,1.12,ratio,estimated,Hyperscale industry range (about 1.1 to 1.2),,Load,Power usage effectiveness = facility power / IT power
+A05,PUE increase per degC above threshold,0.010,1/degC,illustrative,Model design,,Load,Cooling load rises on hot afternoons
+A06,PUE temperature threshold,18,degC,illustrative,Model design,,Load,
+A07,IT load daily swing,0.03,fraction,illustrative,Model design,,Load,+/- swing from inference traffic; training runs near-flat
+A08,Price node: PPA settlement hub,TH_SP15_GEN-APND,node,observed,CAISO OASIS,2025,Prices,SP15 trading hub
+A09,Price node: data center load zone,DLAP_SCE-APND,node,observed,CAISO OASIS,2025,Prices,SCE default load aggregation point
+A10,Market,Day-ahead (DAM),market,user-supplied,Model design,,Prices,Real-time market out of scope for v1
+A11,Solar site,"35.00, -117.90",lat/lon,illustrative,Antelope Valley / Rosamond (Kern County),,Solar,Area with many utility-scale CA solar projects
+A12,Solar technology,Single-axis tracker,type,illustrative,Model design,,Solar,Standard for new US utility-scale PV
+A13,Solar DC/AC ratio,1.30,ratio,estimated,Typical utility-scale inverter loading ratio,,Solar,
+A14,Solar ground coverage ratio,0.35,fraction,estimated,Typical tracker layout,,Solar,Used for backtracking
+A15,Solar system losses,0.14,fraction,estimated,NREL PVWatts default,,Solar,Soiling; wiring; mismatch; availability
+A16,Solar weather data,ERA5 via Open-Meteo,dataset,observed,archive-api.open-meteo.com,2025,Solar,Reanalysis weather; hourly averages
+A17,Wind site,"35.05, -118.30",lat/lon,illustrative,Tehachapi Pass wind resource area,,Wind,
+A18,Wind turbine power curve,"cut-in 3, rated 12, cut-out 25",m/s,estimated,Generic modern onshore turbine,,Wind,Cubic ramp between cut-in and rated
+A19,Wind losses,0.15,fraction,estimated,Typical wake + availability + electrical losses,,Wind,
+A20,Wind target net capacity factor,0.28,fraction,estimated,Approximate California wind fleet average (EIA),,Wind,ERA5 speeds are scaled so net CF hits this target; see methodology
+A21,Wind weather data,ERA5 100 m wind speed via Open-Meteo,dataset,observed,archive-api.open-meteo.com,2025,Wind,
+A22,Price spike threshold,100,$/MWh,user-supplied,Model design,,Market analysis,Hours above this count as spikes; about 3x the 2025 average price
+A23,Contract term,15,years,user-supplied,Project brief,,Finance (step 2),
+A24,Discount rate,0.075,fraction/yr,illustrative,Corporate WACC range,,Finance (step 2),
+A25,Market price escalation (base),0.025,fraction/yr,illustrative,Model design,,Finance (step 2),Applied to the reference-year shape
+A26,Solar VPPA strike,55,$/MWh,illustrative,Placeholder; sanity-check in step 2,,Contracts (step 2),Not a market quote
+A27,Wind VPPA strike,65,$/MWh,illustrative,Placeholder; sanity-check in step 2,,Contracts (step 2),Not a market quote
+A28,Strike escalator,0.00,fraction/yr,illustrative,Model design,,Contracts (step 2),Flat strike is common in US VPPAs
+A29,Non-energy adder (T&D and other charges),0,$/MWh,illustrative,Model design,,Finance (step 2),Same for all strategies so it does not change the ranking

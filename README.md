@@ -1,3 +1,62 @@
 # Data Center Power Procurement & PPA Financial Risk Engine
 
-Work in progress. See the open pull request for step 1.
+A decision engine for a hypothetical **250 MW AI data center in California** that has to choose how to buy electricity over a **15-year horizon**. It compares grid purchases, solar and wind virtual PPAs and a fixed-price hedge on expected cost, downside risk and clean-energy matching, then makes a recommendation a CFO can act on.
+
+Built as a portfolio project by Sayali Lamne. It follows the [BYOG Energy Mix Decision Matrix](https://github.com/sayalilamne/energy-market-analysis).
+
+## Status
+
+| Step | Scope | Status |
+|---|---|---|
+| 1. Spec and data foundation | [Requirements](docs/requirements.md), public hourly data for 2025, assumptions, data quality, market analysis | In review |
+| 2. Settlement and finance engine | Hourly VPPA, physical PPA and swap settlement, 15-year cash flows, NPV, annual and hourly matching, Excel export | Next |
+| 3. Risk engine and optimizer | Monte Carlo, VaR and CVaR, hedge value, cost-versus-risk frontier | Planned |
+| 4. Executive dashboard | Seven-page static site with a written recommendation | Planned |
+
+## The four strategies
+
+| Strategy | Structure |
+|---|---|
+| A. Business as usual | 100% market purchases |
+| B. Fixed-price solar | Market + solar VPPA |
+| C. Diversified | Market + solar VPPA + wind VPPA |
+| D. Risk-optimized | Market + solar + wind VPPAs + fixed-price block swap |
+
+## Data (all public, reproducible)
+
+| Data | Source |
+|---|---|
+| Day-ahead LMP at the SP15 hub and the SCE load zone, 2025 | [CAISO OASIS](https://oasis.caiso.com) |
+| Hourly weather for the solar and wind sites, 2025 | [Open-Meteo archive](https://open-meteo.com/en/docs/historical-weather-api) (ERA5 reanalysis) |
+| Solar model | [pvlib](https://pvlib-python.readthedocs.io), cross-checked against [PVGIS](https://re.jrc.ec.europa.eu/pvg_tools/en/) |
+
+Every input is tagged observed, modeled, estimated or illustrative in the [assumptions register](data/assumptions/assumptions.csv). Contract prices are illustrative inputs, not market quotes.
+
+## Reproduce
+
+```bash
+pip install -r requirements.txt
+python scripts/fetch_caiso_prices.py --year 2025   # about 20 minutes; CAISO throttles requests
+python scripts/fetch_weather.py --year 2025
+python scripts/build_dataset.py --year 2025
+python -m pytest
+```
+
+## Repository layout
+
+```
+data/raw/            downloaded files, never edited
+data/processed/      hourly_2025.csv (8,760 rows) and quality metrics
+data/assumptions/    assumptions register
+src/ppa_engine/      Python package: prices, profiles, market analysis, quality checks, charts
+scripts/             fetch and build commands
+outputs/             market summary and charts
+docs/                requirements, methodology, data-quality report
+tests/               pytest suite
+```
+
+## Documents
+
+- [Requirements (PRD)](docs/requirements.md)
+- [Methodology](docs/methodology.md)
+- [Data-quality report](docs/data_quality_report.md)

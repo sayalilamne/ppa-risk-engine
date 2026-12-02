@@ -1,0 +1,17 @@
+,SP15 hub,SCE load zone
+mean,32.218,34.411
+median,38.151,40.235
+p05,-9.691,-8.336
+p95,58.092,60.453
+min,-40.353,-40.479
+max,112.587,117.522
+std_hourly,21.016,21.29
+std_daily_avg,11.276,11.973
+negative_hours,976.0,877.0
+zero_or_negative_hours,978.0,879.0
+spike_hours,2.0,3.0
+solar_capture_price,13.156,15.575
+wind_capture_price,32.086,34.16
+load_weighted_price,31.925,34.132
+solar_capture_rate,0.408,0.453
+wind_capture_rate,0.996,0.993
