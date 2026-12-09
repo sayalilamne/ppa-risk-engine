@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Power Procurement &amp; PPA Risk Engine: 250 MW data center</title>
+  <meta name="description" content="How should a 250 MW California data center buy electricity over 15 years while managing cost, volatility and clean-energy targets? Interactive PPA, Monte Carlo and portfolio risk engine." />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23257de0'/%3E%3Cpath d='M18 4 8 18h7l-2 10 10-14h-7z' fill='white'/%3E%3C/svg%3E" />
+  <script>
+    // Apply the saved or OS theme before first paint.
+    (function () {
+      const saved = localStorage.getItem("theme");
+      const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
+  <link rel="stylesheet" href="web/css/app.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+</head>
+<body>
+<header class="appbar">
+  <div>
+    <div class="title"><span class="long">Power Procurement &amp; </span>PPA Risk Engine</div>
+    <div class="subtitle">Module 2 · 250 MW California data center · 15-year buyer-side analysis</div>
+  </div>
+  <div class="spacer"></div>
+  <span class="chip" id="engine-chip" title="The dashboard runs the project's Python engine in your browser"><span class="dot"></span><span id="engine-text">Starting</span></span>
+  <button class="icon-btn" id="theme-btn" aria-label="Switch light or dark mode">◐</button>
+</header>
+
+<div class="shell">
+  <nav class="rail" aria-label="Pages">
+    <a href="#summary" data-page="summary"><span class="n">1</span>Executive summary</a>
+    <a href="#market" data-page="market"><span class="n">2</span>Market intelligence</a>
+    <a href="#contracts" data-page="contracts"><span class="n">3</span>PPA contract builder</a>
+    <a href="#portfolio" data-page="portfolio"><span class="n">4</span>Portfolio simulator</a>
+    <a href="#risk" data-page="risk"><span class="n">5</span>Risk analysis</a>
+    <a href="#hourly" data-page="hourly"><span class="n">6</span>Hourly energy</a>
+    <a href="#method" data-page="method"><span class="n">7</span>Methodology &amp; sources</a>
+    <div class="rail-foot">Public CAISO 2025 data. Contract prices are illustrative, not market quotes.<br /><br /><a href="https://github.com/sayalilamne/ppa-risk-engine">Source on GitHub</a></div>
+  </nav>
+
+  <main id="main">
+    <!-- ================= 1. EXECUTIVE SUMMARY ================= -->
+    <section class="page" id="page-summary" aria-labelledby="h-summary">
+      <div class="page-head">
+        <h1 id="h-summary">How should a 250 MW data center buy power for 15 years?</h1>
+        <p>Five procurement strategies, priced on 2025 CAISO hourly data and stress-tested across 2,000 simulated futures. The question is not only which is cheapest on average, but which protects the budget when prices go wrong, and how much clean energy each delivers hour by hour.</p>
+      </div>
+      <div class="control" style="margin-top:0">
+        <div class="lab">Clean-energy target <span class="info" tabindex="0" data-tip="Annual matching: clean MWh bought in the year ÷ MWh consumed.&#10;Hourly (24/7) matching: Σ min(clean MWh, load) each hour ÷ consumption. Swaps add price certainty but no clean MWh.">i</span></div>
+        <div class="seg" id="target-seg" role="group" aria-label="Clean-energy target">
+          <button data-target="D" aria-pressed="true">50% annual matching</button>
+          <button data-target="D24" aria-pressed="false">60% hourly matching (24/7)</button>
+        </div>
+      </div>
+      <div class="hero">
+        <div class="card reco" id="reco"></div>
+        <div class="card">
+          <div class="card-head"><div><h2>Cheapest on average is not the safest</h2><p class="sub">Every dot is a portfolio the optimizer tried. Lower-left is better. Blue dots meet the clean target.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-frontier"></div><div class="data-table"></div>
+        </div>
+      </div>
+      <div class="tiles" id="summary-tiles"></div>
+      <div class="grid g-2">
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Strategy comparison</h2><p class="sub">15-year present value at a 7.5% discount rate, contracts 2027 to 2041. CVaR 95 is the average cost in the worst 5% of futures.</p></div></div>
+          <div class="table-wrap" id="strategy-table"></div>
+        </div>
+        <div class="card">
+          <h2>Key risks</h2><p class="sub">What could make the recommendation wrong</p>
+          <ul class="risk-list" id="key-risks"></ul>
+        </div>
+        <div class="card">
+          <h2>Contract asks for negotiation</h2><p class="sub">Terms worth the most money, from the sensitivity analysis</p>
+          <ul class="risk-list" id="contract-asks"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 2. MARKET ================= -->
+    <section class="page" id="page-market" aria-labelledby="h-market">
+      <div class="page-head">
+        <h1 id="h-market">Market intelligence: CAISO in 2025</h1>
+        <p>Day-ahead hourly prices at the SP15 trading hub (where contracts settle) and the SCE load zone (where the data center pays). Midday solar now pushes prices to zero or below, which is why a solar MWh is worth far less than an average MWh.</p>
+      </div>
+      <div class="tiles" id="market-tiles"></div>
+      <div class="grid g-2">
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Average SP15 price by hour and month</h2><p class="sub">Local time. Blue cells are hours that average below $0/MWh: the "duck curve" belly.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart tall" id="ch-heat"></div><div class="data-table"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>What each technology's MWh is worth</h2><p class="sub">Monthly average hub price vs the generation-weighted (capture) price</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-capture"></div><div class="data-table"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Price duration curve</h2><p class="sub">All 8,760 hours sorted from highest to lowest price</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-duration"></div><div class="data-table"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Negative-price hours by month</h2><p class="sub">Hours when the SP15 price was below $0/MWh</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-neg"></div><div class="data-table"></div>
+        </div>
+        <div class="card">
+          <h2>What this means for a buyer</h2>
+          <div class="prose" id="market-notes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 3. CONTRACTS ================= -->
+    <section class="page" id="page-contracts" aria-labelledby="h-contracts">
+      <div class="page-head">
+        <h1 id="h-contracts">PPA contract builder</h1>
+        <p>Set the contract terms. Every change re-runs the hourly settlement engine in your browser and flows into every page. A strike above the break-even strike means the contract is expected to cost money over its life; the buyer pays that premium for price certainty and clean energy.</p>
+      </div>
+      <div class="grid g-side">
+        <div class="card sticky" id="contract-controls">
+          <h2>Contract terms</h2><p class="sub">Year-1 prices in $/MWh</p>
+          <div data-slider="solar_strike"></div>
+          <div data-slider="wind_strike"></div>
+          <div data-slider="swap_strike"></div>
+          <div data-slider="strike_escalator"></div>
+          <div class="control"><div class="lab">Negative-price rule <span class="info" tabindex="0" data-tip="none: settle every hour, so the buyer pays K − P (more than the strike) when prices are negative.&#10;floor at $0: the settlement price is floored at zero.&#10;suspend: no settlement in negative-price hours.">i</span></div>
+            <div class="seg" data-seg="negative_price_rule" role="group" aria-label="Negative-price rule">
+              <button data-v="none">Settle all hours</button><button data-v="floor_zero">Floor at $0</button><button data-v="suspend">Suspend</button>
+            </div></div>
+          <div class="control"><div class="lab">Solar contract structure <span class="info" tabindex="0" data-tip="Virtual: financial contract for differences at the SP15 hub. Physical: energy is delivered, so the buyer avoids basis on matched hours but sells surplus at the hub.">i</span></div>
+            <div class="seg" data-seg="solar_structure" role="group" aria-label="Solar structure"><button data-v="virtual">Virtual</button><button data-v="physical">Physical</button></div></div>
+          <div class="control"><div class="lab">Wind contract structure</div>
+            <div class="seg" data-seg="wind_structure" role="group" aria-label="Wind structure"><button data-v="virtual">Virtual</button><button data-v="physical">Physical</button></div></div>
+          <div class="divider"></div>
+          <h2>Market and finance</h2>
+          <div data-slider="price_escalation"></div>
+          <div data-slider="discount_rate"></div>
+          <button class="btn-text" id="reset-terms">Reset to base case</button>
+        </div>
+        <div class="stack">
+          <div class="tiles" id="contract-tiles" style="margin:0"></div>
+          <div class="card">
+            <div class="card-head"><div><h2>Your strike vs the break-even strike</h2><p class="sub">Break-even = the strike where the contract's 15-year PV settlement is zero (the PV-weighted capture price)</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+            <div class="chart short" id="ch-breakeven"></div><div class="data-table"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>How a solar VPPA settles, hour by hour</h2><p class="sub">One week in April 2025. Settlement to the buyer = (hub price − strike) × MWh, per 100 MW of solar</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+            <div class="chart" id="ch-week"></div><div class="data-table"></div>
+          </div>
+          <div class="card">
+            <h2>Contracts in your portfolio</h2><p class="sub">Sizes come from the shares on the Portfolio simulator page</p>
+            <div class="table-wrap" id="contract-table"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 4. PORTFOLIO ================= -->
+    <section class="page" id="page-portfolio" aria-labelledby="h-portfolio">
+      <div class="page-head">
+        <h1 id="h-portfolio">Portfolio simulator</h1>
+        <p>Choose how much of the load to cover with solar and wind PPAs and a fixed-price block swap. Whatever is not covered floats with the hourly market price. Start from a strategy or build your own.</p>
+      </div>
+      <div class="grid g-side">
+        <div class="card sticky">
+          <h2>Allocation</h2><p class="sub">Shares of annual consumption (1.82 TWh)</p>
+          <div class="presets" id="presets" role="group" aria-label="Strategy presets"></div>
+          <div data-slider="solar_share"></div>
+          <div data-slider="wind_share"></div>
+          <div data-slider="swap_share"></div>
+          <p class="note" id="alloc-note"></p>
+        </div>
+        <div class="stack">
+          <div class="tiles" id="portfolio-tiles" style="margin:0"></div>
+          <div class="card">
+            <div class="card-head"><div><h2>Base-case cost per MWh, year by year</h2><p class="sub">Market prices escalate 2.5% a year; fixed strikes do not, so hedged costs stay flat</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+            <div class="chart" id="ch-unit"></div><div class="data-table"></div>
+          </div>
+          <div class="grid g-2">
+            <div class="card">
+              <div class="card-head"><div><h2>Fixed vs floating</h2><p class="sub">Share of consumption at a fixed price</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+              <div class="chart short" id="ch-fixed"></div><div class="data-table"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div><h2>Where year-1 cost comes from</h2><p class="sub">Grid purchases minus contract settlements, $M</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+              <div class="chart short" id="ch-components"></div><div class="data-table"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>If prices stay low or run high for 15 years</h2><p class="sub">15-year PV cost with all prices × 0.7 (low), as forecast (base) and × 1.5 (high)</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+            <div class="chart short" id="ch-scen"></div><div class="data-table"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 5. RISK ================= -->
+    <section class="page" id="page-risk" aria-labelledby="h-risk">
+      <div class="page-head">
+        <h1 id="h-risk">Risk analysis</h1>
+        <p>2,000 simulated 15-year futures vary the price level, intra-day volatility, solar-driven midday price erosion, basis and wind and solar output. Each future settles your portfolio exactly as the contracts would.</p>
+      </div>
+      <div class="tiles" id="risk-tiles"></div>
+      <div class="grid g-2">
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Distribution of 15-year PV cost</h2><p class="sub">Your portfolio vs buying everything from the market (A). The dashed lines mark CVaR 95.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-hist"></div><div class="data-table"></div>
+        </div>
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Annual cost range over the contract</h2><p class="sub">Band = 5th to 95th percentile of simulated annual cost; line = median</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-fan"></div><div class="data-table"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Where each strategy's risk comes from</h2><p class="sub">Std dev of PV cost when only one driver varies, $M (base-case terms)</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-attr"></div><div class="data-table"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>What moves strategy D's cost</h2><p class="sub">Change in 15-year PV cost when one input moves, $M (base-case terms)</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-tornado"></div><div class="data-table"></div>
+        </div>
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Physical vs virtual delivery</h2><p class="sub">Expected 15-year PV cost and CVaR 95, $M. Physical removes basis on matched hours. Base-case terms; switch structures in the contract builder.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart short" id="ch-phys"></div><div class="data-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 6. HOURLY ================= -->
+    <section class="page" id="page-hourly" aria-labelledby="h-hourly">
+      <div class="page-head">
+        <h1 id="h-hourly">Hourly energy and clean matching</h1>
+        <p>Annual matching counts MWh over the year. Hourly (24/7) matching counts only clean energy produced in the same hour it is used, which is what the grid's carbon actually responds to. Solar covers the middle of the day; wind helps at night.</p>
+      </div>
+      <div class="tiles" id="hourly-tiles"></div>
+      <div class="grid g-2">
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Average day: load vs contracted clean generation</h2><p class="sub">MW by local hour for the chosen month. Clean energy above the load line is surplus; the gap below it is grid power.</p></div>
+            <select id="month-select" aria-label="Month"></select><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart" id="ch-day"></div><div class="data-table"></div>
+        </div>
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Hourly clean-energy match by month and hour</h2><p class="sub">Share of each hour's load met by contracted solar and wind in the same hour</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="chart tall" id="ch-cfe"></div><div class="data-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 7. METHOD ================= -->
+    <section class="page" id="page-method" aria-labelledby="h-method">
+      <div class="page-head">
+        <h1 id="h-method">Methodology &amp; sources</h1>
+        <p>Every number on this site traces to a public dataset, an assumption in the register below, and a formula in the open-source Python engine. The same code runs in your browser.</p>
+      </div>
+      <div class="grid g-2">
+        <div class="card span-2">
+          <h2>Write-ups</h2><p class="sub">The decision memo and supporting documents</p>
+          <div class="doc-links">
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/case_study.md"><b>Case study</b><span>Recommendation, trade-offs and what to negotiate</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/decision_log.md"><b>Decision log</b><span>Modeling choices and why</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/risk_register.md"><b>Risk register</b><span>Procurement risks, owners and mitigations</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/methodology.md"><b>Full methodology</b><span>Data, formulas and limitations</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/raw/main/outputs/finance/ppa_financial_model.xlsx"><b>Excel model</b><span>Live-formula 15-year model</span></a>
+            <a href="https://github.com/sayalilamne/energy-market-analysis"><b>Layer 1: Energy Mix (BYOG)</b><span>What to build; this module decides how to buy</span></a>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Core formulas</h2><p class="sub">Buyer's view: positive settlement = cash to the buyer</p>
+          <div class="prose">
+            <h3>Contract settlements</h3>
+            <div class="formula">VPPA      = (P_hub − K) × G
+Block swap = (P_hub − K_swap) × Q
+Physical   = K × G + shortfall × P_load − surplus × P_hub
+Net cost  = Σ load × P_load − VPPA − Swap</div>
+            <h3>15-year finance</h3>
+            <div class="formula">P(t, y) = P_2025(t) × (1 + g)^(year − 2025)
+DF(y)   = 1 / (1 + r)^y
+PV cost = Σ_y DF(y) × NetCost(y)
+Levelized $/MWh = PV cost / Σ_y DF(y) × MWh(y)
+Break-even strike = Σ DF × P × G / Σ DF × G</div>
+            <h3>Risk</h3>
+            <div class="formula">VaR 95  = 95th percentile of PV cost
+CVaR 95 = mean PV cost in the worst 5% of paths
+Hedge value = PV cost(A) − PV cost(portfolio)
+Effectiveness = 1 − sd(portfolio) / sd(A)</div>
+            <h3>Clean matching</h3>
+            <div class="formula">Annual = Σ clean MWh / Σ load
+Hourly CFE = Σ_t min(clean_t, load_t) / Σ load</div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Data sources</h2><p class="sub">All public, re-downloadable with the scripts in the repository</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Data</th><th class="wrap">Source</th></tr></thead>
+            <tbody>
+              <tr><td>Hourly prices 2025</td><td class="wrap">CAISO OASIS day-ahead LMP: SP15 hub (TH_SP15_GEN-APND) and SCE load zone (DLAP_SCE-APND)</td></tr>
+              <tr><td>Weather 2025</td><td class="wrap">ERA5 reanalysis via Open-Meteo (irradiance, temperature, 100 m wind)</td></tr>
+              <tr><td>Solar output</td><td class="wrap">pvlib single-axis tracker model; cross-checked with EU JRC PVGIS</td></tr>
+              <tr><td>Wind output</td><td class="wrap">Generic turbine power curve, calibrated to a 28% net capacity factor</td></tr>
+              <tr><td>Load</td><td class="wrap">250 MW peak AI data center, IT load × temperature-driven PUE</td></tr>
+            </tbody></table></div>
+          <h3 style="font-size:15px;margin:18px 0 6px">Limitations</h3>
+          <ul class="note" style="padding-left:18px;margin:0">
+            <li>One reference year shapes all 15 years; simulations vary it rather than forecast it.</li>
+            <li>Strikes are illustrative, not market quotes. Compare them with the break-even strikes.</li>
+            <li>No batteries, retail tariffs, capacity costs, credit or collateral in v1.</li>
+            <li>Physical surplus basis uses expected (P50) output in the browser engine.</li>
+          </ul>
+        </div>
+        <div class="card span-2">
+          <div class="card-head"><div><h2>Assumptions register</h2><p class="sub">Every input, with unit, source and tag: observed, estimated, illustrative or model output</p></div></div>
+          <input class="search" id="assump-search" type="search" placeholder="Filter assumptions" aria-label="Filter assumptions" />
+          <div class="table-wrap" id="assump-table" style="max-height:420px"></div>
+        </div>
+        <div class="card span-2">
+          <h2>Data quality checks</h2><p class="sub">Run on the raw downloads before modeling</p>
+          <div class="table-wrap" id="dq-table"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="web/js/charts.js"></script>
+<script src="web/js/engine.js"></script>
+<script src="web/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,649 @@
+// Dashboard state, pages and interactions.
+/* global Charts, Engine, Plotly */
+
+const STRATS = ["A", "B", "C", "D", "D24"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const SHARE_KEYS = ["solar_share", "wind_share", "swap_share"];
+
+const S = {
+  dash: null,
+  inputs: null,        // current inputs (shares + terms)
+  result: null,        // evaluation of the current inputs
+  presetRes: null,     // presets evaluated at the current terms
+  presetKey: "",
+  target: "D",
+  month: 7,
+  page: "summary",
+  dirty: new Set(),
+};
+
+// ------------------------------------------------------------------ formatting
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const M = (v, d = 0) => `${v < 0 ? "−" : ""}$${Math.abs(v / 1e6).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })}M`;
+const Msigned = (v) => `${v >= 0 ? "+" : "−"}${M(Math.abs(v))}`;
+const pct = (v, d = 0) => `${(v * 100).toFixed(d)}%`;
+const usd = (v, d = 0) => `$${v.toFixed(d)}`;
+const mw = (v) => `${Math.round(v).toLocaleString()} MW`;
+
+const SLIDERS = {
+  solar_share: { label: "Solar VPPA", min: 0, max: 1, step: 0.05, fmt: (v) => pct(v), hint: "Share of annual consumption matched by solar output",
+    tip: "Size in MW = share × annual load ÷ MWh per MW of solar (2,880 MWh/MW-ac a year). Pay-as-produced: the buyer settles every MWh the project makes." },
+  wind_share: { label: "Wind VPPA", min: 0, max: 1, step: 0.05, fmt: (v) => pct(v), hint: "Share of annual consumption matched by wind output",
+    tip: "Wind at a 28% net capacity factor produces more at night and in spring, so it matches a flat data center load better than solar." },
+  swap_share: { label: "Fixed-price block swap", min: 0, max: 1, step: 0.05, fmt: (v) => pct(v), hint: "Flat MW every hour, as a share of average load",
+    tip: "A financial swap on a flat block of MW, settled at the SP15 hub: (P_hub − K) × MW each hour. It fixes the price of that volume but brings no clean energy." },
+  solar_strike: { label: "Solar strike", min: 10, max: 80, step: 1, fmt: (v) => `${usd(v)}/MWh`, tip: "Fixed price per MWh paid to the solar project. Illustrative, not a market quote." },
+  wind_strike: { label: "Wind strike", min: 20, max: 90, step: 1, fmt: (v) => `${usd(v)}/MWh`, tip: "Fixed price per MWh paid to the wind project. Illustrative, not a market quote." },
+  swap_strike: { label: "Block swap strike", min: 20, max: 70, step: 1, fmt: (v) => `${usd(v)}/MWh`, tip: "Fixed price of the flat block. Near the levelized escalated hub average by default." },
+  strike_escalator: { label: "Strike escalator", min: 0, max: 0.03, step: 0.0025, fmt: (v) => `${pct(v, 2)}/yr`, tip: "Annual growth of every strike from contract year 1: K(y) = K × (1 + e)^(y − 1)." },
+  price_escalation: { label: "Market price escalation", min: 0, max: 0.05, step: 0.0025, fmt: (v) => `${pct(v, 2)}/yr`, tip: "Growth of market prices from 2025: P(t, y) = P_2025(t) × (1 + g)^(year − 2025)." },
+  discount_rate: { label: "Discount rate", min: 0.04, max: 0.12, step: 0.0025, fmt: (v) => pct(v, 2), tip: "Buyer's cost of capital used for present value: DF(y) = 1 / (1 + r)^y." },
+};
+
+// ------------------------------------------------------------------ boot
+document.addEventListener("DOMContentLoaded", async () => {
+  S.dash = await (await fetch("web/data/dashboard.json")).json();
+  S.inputs = { ...S.dash.defaults };
+  S.result = S.dash.results.D;
+  S.presetRes = S.dash.results;
+  S.presetKey = termsKey(S.inputs);
+  buildControls();
+  bindUI();
+  route();
+  Engine.onStatus = setStatus;
+  Engine.boot().then(() => { if (Engine.ready) recompute(); });
+});
+
+function setStatus(kind, text) {
+  const chip = $("#engine-chip");
+  chip.classList.toggle("ready", kind === "ready");
+  chip.classList.toggle("error", kind === "error");
+  $("#engine-text").textContent = text;
+  const enabled = kind === "ready";
+  $$("input[type=range], [data-seg] button").forEach((el) => { el.disabled = !enabled; });
+  $$("[data-slider]").forEach((el) => { el.title = enabled ? "" : "Available when the Python engine has loaded"; });
+}
+
+function termsKey(inp) {
+  const t = { ...inp };
+  SHARE_KEYS.forEach((k) => delete t[k]);
+  return JSON.stringify(t);
+}
+
+// ------------------------------------------------------------------ controls
+function buildControls() {
+  $$("[data-slider]").forEach((host) => {
+    const key = host.dataset.slider;
+    const s = SLIDERS[key];
+    host.className = "control";
+    host.innerHTML = `<label for="sl-${key}"><span>${s.label} <span class="info" tabindex="0"></span></span><output id="out-${key}"></output></label>
+      <input id="sl-${key}" type="range" min="${s.min}" max="${s.max}" step="${s.step}" disabled />
+      ${s.hint ? `<div class="hint">${s.hint}</div>` : ""}`;
+    $(".info", host).dataset.tip = s.tip;
+    $(".info", host).textContent = "i";
+    const input = $("input", host);
+    input.addEventListener("input", () => {
+      S.inputs[key] = parseFloat(input.value);
+      syncControls();
+      schedule();
+    });
+  });
+  $$("[data-seg]").forEach((seg) => {
+    $$("button", seg).forEach((b) => {
+      b.disabled = true;
+      b.addEventListener("click", () => {
+        S.inputs[seg.dataset.seg] = b.dataset.v;
+        syncControls();
+        schedule();
+      });
+    });
+  });
+  const presets = $("#presets");
+  STRATS.forEach((k) => {
+    const p = S.dash.presets[k];
+    const b = document.createElement("button");
+    b.className = "preset";
+    b.dataset.preset = k;
+    b.innerHTML = `<span class="key" style="background:var(--s-${k})"></span><span></span>`;
+    b.lastChild.textContent = `${k} · ${p.short}`;
+    b.addEventListener("click", () => applyPreset(k));
+    presets.appendChild(b);
+  });
+  const ms = $("#month-select");
+  MONTHS.forEach((m, i) => { const o = new Option(m, i + 1); ms.add(o); });
+  ms.value = S.month;
+  ms.addEventListener("change", () => { S.month = +ms.value; renderHourly(); });
+  syncControls();
+}
+
+function syncControls() {
+  Object.keys(SLIDERS).forEach((key) => {
+    const input = $(`#sl-${key}`);
+    if (!input) return;
+    const s = SLIDERS[key];
+    input.value = S.inputs[key];
+    input.style.setProperty("--fill", `${((S.inputs[key] - s.min) / (s.max - s.min)) * 100}%`);
+    $(`#out-${key}`).textContent = s.fmt(S.inputs[key]);
+  });
+  $$("[data-seg]").forEach((seg) => {
+    $$("button", seg).forEach((b) => b.setAttribute("aria-pressed", String(S.inputs[seg.dataset.seg] === b.dataset.v)));
+  });
+  const match = matchingPreset();
+  $$(".preset").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === match)));
+}
+
+function matchingPreset() {
+  return STRATS.find((k) => SHARE_KEYS.every((s) => Math.abs(S.dash.presets[k][s] - S.inputs[s]) < 1e-6)) || null;
+}
+
+function applyPreset(k) {
+  SHARE_KEYS.forEach((s) => { S.inputs[s] = S.dash.presets[k][s]; });
+  syncControls();
+  if (Engine.ready) schedule();
+  else if (termsKey(S.inputs) === S.presetKey) { S.result = S.dash.results[k]; renderAll(); }
+}
+
+let timer = null;
+function schedule() {
+  clearTimeout(timer);
+  $("#main").classList.add("busy");
+  timer = setTimeout(recompute, 90);
+}
+
+function recompute() {
+  if (!Engine.ready) return;
+  const bins = S.dash.hist_bins;
+  S.result = Engine.evaluate(S.inputs, bins);
+  const key = termsKey(S.inputs);
+  if (key !== S.presetKey) {
+    const res = {};
+    STRATS.forEach((k) => {
+      const p = S.dash.presets[k];
+      res[k] = Engine.evaluate({ ...S.inputs, solar_share: p.solar_share, wind_share: p.wind_share, swap_share: p.swap_share }, bins);
+    });
+    S.presetRes = res;
+    S.presetKey = key;
+  }
+  $("#main").classList.remove("busy");
+  renderAll();
+}
+
+// ------------------------------------------------------------------ routing and UI
+function bindUI() {
+  window.addEventListener("hashchange", route);
+  $("#theme-btn").addEventListener("click", () => {
+    const dark = document.documentElement.dataset.theme !== "dark";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    localStorage.setItem("theme", dark ? "dark" : "light");
+    renderAll();
+  });
+  $$("#target-seg button").forEach((b) => b.addEventListener("click", () => {
+    S.target = b.dataset.target;
+    $$("#target-seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderSummary();
+  }));
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-table-toggle]");
+    if (!t) return;
+    const card = t.closest(".card");
+    const on = card.classList.toggle("show-table");
+    t.textContent = on ? "Chart" : "Table";
+    if (!on) $$(".js-plotly-plot", card).forEach((el) => Plotly.Plots.resize(el));
+  });
+  $("#reset-terms").addEventListener("click", () => {
+    const shares = Object.fromEntries(SHARE_KEYS.map((k) => [k, S.inputs[k]]));
+    S.inputs = { ...S.dash.defaults, ...shares };
+    syncControls();
+    schedule();
+  });
+  $("#assump-search").addEventListener("input", renderAssumptions);
+}
+
+function route() {
+  const page = (location.hash || "#summary").slice(1);
+  S.page = $(`#page-${page}`) ? page : "summary";
+  $$(".page").forEach((p) => p.classList.toggle("active", p.id === `page-${S.page}`));
+  $$("nav.rail a").forEach((a) => (a.dataset.page === S.page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  renderPage(S.page);
+  window.scrollTo({ top: 0 });
+}
+
+const RENDER = {
+  summary: () => renderSummary(), market: () => renderMarket(), contracts: () => renderContracts(),
+  portfolio: () => renderPortfolio(), risk: () => renderRisk(), hourly: () => renderHourly(), method: () => renderMethod(),
+};
+
+function renderAll() {
+  Object.keys(RENDER).forEach((p) => S.dirty.add(p));
+  renderPage(S.page);
+}
+
+function renderPage(p) {
+  if (!window.Plotly) { setTimeout(() => renderPage(p), 100); return; }
+  RENDER[p]();
+  S.dirty.delete(p);
+}
+
+// ------------------------------------------------------------------ shared pieces
+function tile(label, value, delta = "", tip = "") {
+  const info = tip ? `<span class="info" tabindex="0" data-tip="${escapeAttr(tip)}">i</span>` : "";
+  return `<div class="tile"><div class="label">${label}${info}</div><div class="value">${value}</div><div class="delta">${delta}</div></div>`;
+}
+function escapeAttr(s) { return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
+function deltaSpan(v, goodWhenNegative = true, fmt = Msigned) {
+  const good = goodWhenNegative ? v < 0 : v > 0;
+  return `<span class="${good ? "good" : "bad"}">${fmt(v)}</span>`;
+}
+function stratName(k) { return k === "Custom" ? "Your portfolio" : `${k}. ${S.dash.presets[k].short}`; }
+function T() { return Charts.tokens(); }
+function isDefaultTerms() { return termsKey(S.inputs) === termsKey(S.dash.defaults); }
+
+function mixParts(p) {
+  const fixed = p.solar_share + p.wind_share + p.swap_share;
+  return [
+    { k: "Solar VPPA", v: p.solar_share, c: "var(--s-B)" },
+    { k: "Wind VPPA", v: p.wind_share, c: "var(--s-C)" },
+    { k: "Block swap", v: p.swap_share, c: "var(--s-D)" },
+    { k: "Floating (market)", v: Math.max(0, 1 - fixed), c: "var(--s-A)" },
+  ];
+}
+function mixBar(p) {
+  const parts = mixParts(p).filter((x) => x.v > 0);
+  const total = parts.reduce((a, b) => a + b.v, 0);
+  return `<div class="mix" role="img" aria-label="${parts.map((x) => `${x.k} ${pct(x.v)}`).join(", ")}">${parts.map((x) => `<span style="width:${(x.v / total) * 100}%;background:${x.c}"></span>`).join("")}</div>
+    <div class="mix-legend">${parts.map((x) => `<span><span class="key" style="background:${x.c}"></span>${x.k} ${pct(x.v)}</span>`).join("")}</div>`;
+}
+
+// ------------------------------------------------------------------ 1. summary
+function renderSummary() {
+  const R = S.presetRes;
+  const k = S.target;
+  const r = R[k], a = R.A, d = R.D, d24 = R.D24;
+  const p = S.dash.presets[k];
+  const cvarCut = a.risk.cvar95 - r.risk.cvar95;
+  const premium = r.risk.expected - a.risk.expected;
+  const mvGrid = S.dash.frontier.market_value;
+  const mvA = mvGrid.find((g) => g.solar_share === 0 && g.wind_share === 0 && g.swap_share === 0);
+  const mvPick = S.dash.picks.market_value[k === "D" ? "balanced" : "balanced_hourly_cfe_floor"];
+  const sizes = r.sizes_mw;
+  const parts = [];
+  if (sizes.solar) parts.push(`a ${mw(sizes.solar)} solar VPPA`);
+  if (sizes.wind) parts.push(`a ${mw(sizes.wind)} wind VPPA`);
+  if (sizes.swap) parts.push(`a ${mw(sizes.swap)} fixed-price block swap`);
+  const headline = k === "D" ? "Strategy D: wind VPPA plus a fixed-price block swap" : "Strategy D24: solar and wind VPPAs plus a block swap";
+  const termsNote = isDefaultTerms() ? "" : `<p class="note">Using your contract terms from the PPA contract builder.</p>`;
+  $("#reco").innerHTML = `<div class="eyebrow">Recommendation${k === "D24" ? " · 24/7 clean target" : " · 50% annual clean target"}</div>
+    <h2>${headline}</h2>
+    <p>Sign ${parts.join(", ").replace(/, ([^,]*)$/, " and $1")}. Expected 15-year cost is ${M(r.risk.expected)}, ${M(premium)} more than buying everything from the market, but the worst-5% average falls from ${M(a.risk.cvar95)} to ${M(r.risk.cvar95)}: <b>${M(cvarCut)} less downside</b>.</p>
+    ${mixBar(p)}
+    <ul>
+      <li>Price risk falls by ${pct(r.risk.hedge_effectiveness)} (standard deviation of 15-year cost vs strategy A).</li>
+      <li>Clean energy: ${pct(r.matching.annual_matching)} annual and ${pct(r.matching.hourly_cfe)} hourly matching.</li>
+      <li>Most of the premium is the assumed strike price, not the hedge: at market-value strikes this structure costs about ${M(mvPick.expected - mvA.expected)} more than strategy A.</li>
+      ${k === "D" ? `<li>A 24/7 target (D24) adds solar and costs ${M(d24.risk.expected - d.risk.expected)} more in expected PV.</li>` : `<li>Versus D (50% annual), the 24/7 target costs ${M(r.risk.expected - d.risk.expected)} more and lifts hourly matching from ${pct(d.matching.hourly_cfe)} to ${pct(r.matching.hourly_cfe)}.</li>`}
+    </ul>${termsNote}`;
+
+  $("#summary-tiles").innerHTML = [
+    tile("Expected 15-year cost", M(r.risk.expected), `${deltaSpan(premium)} vs A`, "Mean present value of net cost across 2,000 simulated futures, 2027 to 2041."),
+    tile("Worst-5% average (CVaR 95)", M(r.risk.cvar95), `${deltaSpan(-cvarCut)} vs A`, "Average 15-year PV cost in the 100 worst of 2,000 futures. The budget-at-risk number a CFO cares about."),
+    tile("Price risk reduction", pct(r.risk.hedge_effectiveness), "Hedge effectiveness", "1 − sd(portfolio PV cost) / sd(strategy A PV cost)."),
+    tile("Levelized cost", `${usd(r.deterministic.levelized, 1)}/MWh`, `A: ${usd(a.deterministic.levelized, 1)}/MWh`, "Base-case PV cost ÷ PV of MWh consumed."),
+    tile("Hourly clean match", pct(r.matching.hourly_cfe), `Annual ${pct(r.matching.annual_matching)}`, "Σ min(clean MWh, load) each hour ÷ consumption."),
+    tile("Fixed-price share", pct(r.matching.fixed_price_share), `Floating ${pct(Math.max(0, 1 - r.matching.fixed_price_share))}`, "(Solar MWh + wind MWh + swap MWh) ÷ consumption. Above 100% means over-hedged in some hours."),
+  ].join("");
+
+  frontierChart();
+  strategyTable();
+  risksAndAsks();
+}
+
+function frontierChart() {
+  const t = T();
+  const g = S.dash.frontier.assumed;
+  const tgt = S.dash.clean_target;
+  const meets = g.filter((x) => x.annual_matching >= tgt - 1e-9);
+  const below = g.filter((x) => x.annual_matching < tgt - 1e-9);
+  const pt = (arr, name, color, size, extra = {}) => ({
+    type: "scatter", mode: "markers", name, x: arr.map((x) => x.expected / 1e6), y: arr.map((x) => x.cvar95 / 1e6),
+    marker: { color, size, opacity: 0.45 }, hovertemplate: "Solar %{customdata[0]} · Wind %{customdata[1]} · Swap %{customdata[2]}<br>Expected $%{x:,.0f}M · CVaR $%{y:,.0f}M<extra></extra>",
+    customdata: arr.map((x) => [pct(x.solar_share), pct(x.wind_share), pct(x.swap_share)]), ...extra,
+  });
+  const base = S.dash.results; // markers at base-case terms, matching the grid
+  const strat = STRATS.map((k) => ({
+    type: "scatter", mode: "markers+text", name: stratName(k), x: [base[k].risk.expected / 1e6], y: [base[k].risk.cvar95 / 1e6],
+    text: [k], textposition: "top right", textfont: { color: t.text, size: 12 },
+    marker: { color: t.s[k], size: 13, line: { color: t.surface, width: 2 } },
+    hovertemplate: `${stratName(k)}<br>Expected $%{x:,.0f}M · CVaR $%{y:,.0f}M<extra></extra>`, showlegend: false,
+  }));
+  const traces = [pt(below, "Below clean target", t.text2, 5), pt(meets, "Meets 50% annual target", t.s.D, 5), ...strat];
+  if (isDefaultTerms() && !matchingPreset()) {
+    traces.push({ type: "scatter", mode: "markers+text", name: "Your portfolio", x: [S.result.risk.expected / 1e6], y: [S.result.risk.cvar95 / 1e6],
+      text: ["You"], textposition: "bottom right", textfont: { color: t.text },
+      marker: { color: t.s.Custom, size: 13, symbol: "diamond", line: { color: t.surface, width: 2 } }, showlegend: false,
+      hovertemplate: "Your portfolio<br>Expected $%{x:,.0f}M · CVaR $%{y:,.0f}M<extra></extra>" });
+  }
+  Charts.plot("ch-frontier", traces, {
+    xaxis: { title: { text: "Expected 15-year PV cost ($M)" }, tickprefix: "$" },
+    yaxis: { title: { text: "CVaR 95 ($M)" }, tickprefix: "$" }, margin: { t: 44 },
+    annotations: isDefaultTerms() ? [] : [{ text: "Shown at base-case contract terms", xref: "paper", yref: "paper", x: 1, y: 0, xanchor: "right", yanchor: "bottom", showarrow: false, font: { color: t.text2, size: 11 } }],
+  }, {
+    columns: ["Strategy", "Expected PV $M", "CVaR 95 $M"],
+    rows: STRATS.map((k) => [stratName(k), base[k].risk.expected / 1e6, base[k].risk.cvar95 / 1e6]),
+  });
+}
+
+function strategyTable() {
+  const R = S.presetRes;
+  const rows = [...STRATS];
+  const custom = !matchingPreset();
+  const head = `<tr><th>Strategy</th><th>Solar / wind / swap</th><th>Expected PV</th><th>CVaR 95</th><th>Levelized</th><th>Risk cut</th><th>P(hedge loses)</th><th>Annual</th><th>Hourly</th></tr>`;
+  const row = (k, r, p) => `<tr class="${k === S.target ? "hl" : ""}"><td><span class="key" style="background:var(--s-${k === "Custom" ? "custom" : k})"></span>${stratName(k)}</td>
+    <td>${Math.round(p.solar_share * 100)} / ${Math.round(p.wind_share * 100)} / ${Math.round(p.swap_share * 100)}%</td>
+    <td>${M(r.risk.expected)}</td><td>${M(r.risk.cvar95)}</td><td>${usd(r.deterministic.levelized, 1)}</td>
+    <td>${k === "A" ? "–" : pct(r.risk.hedge_effectiveness)}</td><td>${k === "A" ? "–" : pct(r.risk.prob_hedge_loses)}</td>
+    <td>${pct(r.matching.annual_matching)}</td><td>${pct(r.matching.hourly_cfe)}</td></tr>`;
+  let html = rows.map((k) => row(k, R[k], S.dash.presets[k])).join("");
+  if (custom) html += row("Custom", S.result, S.inputs);
+  $("#strategy-table").innerHTML = `<table><thead>${head}</thead><tbody>${html}</tbody></table>`;
+}
+
+function risksAndAsks() {
+  const R = S.presetRes, r = R[S.target], a = R.A;
+  const be = r.break_even;
+  const tor = S.dash.tornado_D;
+  const swing = (name) => (tor.find((x) => x.input.startsWith(name)) || { swing: 0 }).swing;
+  const lowGap = r.deterministic.pv_low - a.deterministic.pv_low;
+  const phys = S.dash.physical_vs_virtual.find((x) => x.strategy === S.target) || S.dash.physical_vs_virtual[0];
+  $("#key-risks").innerHTML = [
+    `<li><b>Prices stay low.</b> If market prices run 30% below forecast for 15 years, the hedge costs ${M(lowGap)} more than buying from the market. That is the price of certainty.</li>`,
+    S.inputs.wind_strike > be.wind + 1
+      ? `<li><b>Strike premium.</b> The assumed wind strike (${usd(S.inputs.wind_strike)}) is ${usd(S.inputs.wind_strike - be.wind, 0)}/MWh above its break-even of ${usd(be.wind, 1)}/MWh. Real offers must be benchmarked before signing.</li>`
+      : `<li><b>Strike realism.</b> The wind strike (${usd(S.inputs.wind_strike)}) is at or below its break-even of ${usd(be.wind, 1)}/MWh. Developers rarely accept that; check it against their minimum strike.</li>`,
+    `<li><b>Wind volume.</b> A P90 wind year (10% less output) moves D's 15-year cost by about ${M(swing("Wind output") / 2)}; calm years also tend to have higher prices.</li>`,
+    `<li><b>Basis.</b> VPPAs settle at SP15 but the site pays SCE prices, on average $${S.dash.market.basis.mean_basis.toFixed(2)}/MWh higher. Virtual contracts leave that spread unhedged.</li>`,
+    `<li><b>Not modeled:</b> counterparty credit, collateral, project delays, and changes to CAISO market rules.</li>`,
+  ].join("");
+  $("#contract-asks").innerHTML = [
+    `<li><b>Wind strike.</b> Each ±$10/MWh is worth ${M(swing("Wind strike") / 2)} in 15-year PV. The single biggest lever.</li>`,
+    `<li><b>Swap strike.</b> Each ±$5/MWh moves cost by ${M(swing("Swap strike") / 2)}. Shop it across several counterparties.</li>`,
+    `<li><b>Negative-price clause.</b> For solar, suspending settlement in negative hours raises the break-even strike from $${S.dash.results.D.break_even.solar.toFixed(0)} to about $28/MWh in the buyer's favour. Ask for "suspend" or a $0 floor.</li>`,
+    `<li><b>Physical delivery or a hub-to-load basis swap.</b> Physical delivery cuts strategy ${phys.strategy}'s expected cost by ${M(phys.virtual_expected - phys.physical_expected)} by removing basis on matched hours.</li>`,
+    `<li><b>Volume terms.</b> Pay-as-produced puts output risk on the buyer. Ask for a P90 production guarantee or a shaped block.</li>`,
+  ].join("");
+}
+
+// ------------------------------------------------------------------ 2. market
+function renderMarket() {
+  const m = S.dash.market, hub = m.summary["SP15 hub"], t = T();
+  $("#market-tiles").innerHTML = [
+    tile("Average SP15 price", `${usd(hub.mean, 1)}/MWh`, `Median ${usd(hub.median, 1)}`, "Simple average of 8,760 day-ahead hourly LMPs at the SP15 trading hub, 2025."),
+    tile("Negative-price hours", hub.negative_hours.toLocaleString(), `${pct(hub.negative_hours / 8760)} of the year`, "Hours with a day-ahead SP15 price below $0/MWh. Almost all at midday in spring."),
+    tile("Solar capture price", `${usd(hub.solar_capture_price, 1)}/MWh`, `${pct(hub.solar_capture_rate)} of average`, "Σ price × solar output ÷ Σ solar output. What a solar MWh actually earns."),
+    tile("Wind capture price", `${usd(hub.wind_capture_price, 1)}/MWh`, `${pct(hub.wind_capture_rate)} of average`, "Σ price × wind output ÷ Σ wind output."),
+    tile("Load-zone basis", `+${usd(m.basis.mean_basis, 2)}/MWh`, `SCE above SP15 in ${pct(m.basis.share_hours_load_above_hub)} of hours`, "Basis = SCE load-zone price − SP15 hub price, mostly congestion and losses."),
+  ].join("");
+
+  const dark = document.documentElement.dataset.theme === "dark";
+  const z = m.heat_hub, flat = z.flat(), zmin = Math.min(...flat), zmax = Math.max(...flat);
+  const hours = [...Array(24).keys()];
+  Charts.plot("ch-heat", [{
+    type: "heatmap", z, x: hours, y: MONTHS, colorscale: Charts.diverging(zmin, zmax, dark), zmin, zmax, xgap: 2, ygap: 2,
+    colorbar: { title: { text: "$/MWh", side: "right" }, thickness: 10, outlinewidth: 0, tickfont: { color: t.text2 } },
+    hovertemplate: "%{y}, %{x}:00<br>$%{z:.1f}/MWh<extra></extra>",
+  }], { xaxis: { title: { text: "Hour of day (local)" }, dtick: 2, showgrid: false }, yaxis: { autorange: "reversed", showgrid: false } },
+  { columns: ["Month", ...hours.map((h) => `${h}:00`)], rows: z.map((r, i) => [MONTHS[i], ...r]) });
+
+  Charts.plot("ch-capture", [
+    { type: "scatter", mode: "lines+markers", name: "Hub average", x: MONTHS, y: m.monthly_hub, line: { color: t.s.A, width: 2 }, marker: { size: 6 } },
+    { type: "scatter", mode: "lines+markers", name: "Wind capture", x: MONTHS, y: m.monthly_capture.wind, line: { color: t.s.C, width: 2 }, marker: { size: 6 } },
+    { type: "scatter", mode: "lines+markers", name: "Solar capture", x: MONTHS, y: m.monthly_capture.solar, line: { color: t.s.B, width: 2 }, marker: { size: 6 } },
+  ], { yaxis: { title: { text: "$/MWh" }, tickprefix: "$" }, hovermode: "x unified", margin: { t: 36 } });
+
+  Charts.plot("ch-duration", [{ type: "scatter", mode: "lines", name: "SP15 price", x: m.duration.pct, y: m.duration.price, line: { color: t.s.D, width: 2 },
+    fill: "tozeroy", fillcolor: "rgba(37,125,224,0.10)", hovertemplate: "%{x:.0f}% of hours above $%{y:.1f}/MWh<extra></extra>" }],
+  { xaxis: { title: { text: "% of hours" }, ticksuffix: "%" }, yaxis: { title: { text: "$/MWh" }, tickprefix: "$" }, showlegend: false });
+
+  Charts.plot("ch-neg", [{ type: "bar", name: "Negative hours", x: MONTHS, y: m.monthly_neg_hours, marker: { color: t.s.D },
+    text: m.monthly_neg_hours.map((v) => (v ? v : "")), textposition: "outside", textfont: { color: t.text2 }, cliponaxis: false,
+    hovertemplate: "%{x}: %{y} hours<extra></extra>" }],
+  { yaxis: { title: { text: "Hours" } }, showlegend: false, bargap: 0.45, margin: { t: 20 } });
+
+  $("#market-notes").innerHTML = `
+    <p><b>Solar's MWh is worth ${pct(hub.solar_capture_rate)} of an average MWh.</b> Solar produces when everyone else's solar does, so it sells into the cheapest hours. A solar PPA at a strike well above ${usd(hub.solar_capture_price, 0)} pays a premium every year.</p>
+    <p><b>Wind earns close to the average price</b> (${pct(hub.wind_capture_rate)}) because it produces at night and in the evening ramp.</p>
+    <p><b>Negative prices are a contract term, not a footnote.</b> With ${hub.negative_hours} negative hours, a VPPA that settles every hour makes the buyer pay more than the strike at midday in spring.</p>
+    <p><b>The site pays a premium over the hub.</b> The SCE load zone averaged $${m.basis.mean_basis.toFixed(2)}/MWh above SP15; hub-settled contracts do not hedge it.</p>`;
+}
+
+// ------------------------------------------------------------------ 3. contracts
+function renderContracts() {
+  const r = S.result, be = r.break_even, inp = S.inputs, t = T();
+  $("#contract-tiles").innerHTML = [
+    tile("Solar break-even strike", `${usd(be.solar, 1)}/MWh`, `Your strike ${usd(inp.solar_strike)} (${deltaSpan(inp.solar_strike - be.solar, true, (v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(1)}`)})`, "Strike at which the PV of the VPPA's settlements is zero, under the chosen negative-price rule."),
+    tile("Wind break-even strike", `${usd(be.wind, 1)}/MWh`, `Your strike ${usd(inp.wind_strike)} (${deltaSpan(inp.wind_strike - be.wind, true, (v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(1)}`)})`, "Same, for a wind VPPA."),
+    tile("Fair block swap strike", `${usd(be.swap, 1)}/MWh`, `Your strike ${usd(inp.swap_strike)}`, "PV-weighted average escalated hub price: the strike at which a flat block swap is expected to break even."),
+  ].join("");
+
+  const names = ["Solar VPPA", "Wind VPPA", "Block swap"];
+  const yours = [inp.solar_strike, inp.wind_strike, inp.swap_strike];
+  const bev = [be.solar, be.wind, be.swap];
+  Charts.plot("ch-breakeven", [
+    ...names.map((n, i) => ({ type: "scatter", mode: "lines", x: [bev[i], yours[i]], y: [n, n], line: { color: t.base, width: 2 }, showlegend: false, hoverinfo: "skip" })),
+    { type: "scatter", mode: "markers", name: "Break-even strike", x: bev, y: names, marker: { color: t.s.A, size: 12, line: { color: t.surface, width: 2 } }, hovertemplate: "%{y} break-even $%{x:.1f}/MWh<extra></extra>" },
+    { type: "scatter", mode: "markers", name: "Your strike", x: yours, y: names, marker: { color: t.s.D, size: 12, line: { color: t.surface, width: 2 } }, hovertemplate: "%{y} your strike $%{x:.0f}/MWh<extra></extra>" },
+  ], { xaxis: { title: { text: "$/MWh" }, tickprefix: "$", rangemode: "tozero" }, yaxis: { autorange: "reversed", showgrid: false }, margin: { l: 90, t: 44 } },
+  { columns: ["Contract", "Break-even $/MWh", "Your strike $/MWh"], rows: names.map((n, i) => [n, bev[i], yours[i]]) });
+
+  const w = S.dash.market.sample_week;
+  const rule = inp.negative_price_rule;
+  const K = inp.solar_strike;
+  const settle = w.hub.map((p, i) => {
+    const g = w.solar[i] * 100;
+    if (rule === "suspend" && p < 0) return 0;
+    const pr = rule === "floor_zero" ? Math.max(p, 0) : p;
+    return ((pr - K) * g) / 1000;
+  });
+  Charts.plot("ch-week", [
+    { type: "scatter", mode: "lines", name: "SP15 hub price", x: w.t, y: w.hub, line: { color: t.s.A, width: 2 }, yaxis: "y", hovertemplate: "$%{y:.1f}/MWh<extra>Hub</extra>" },
+    { type: "scatter", mode: "lines", name: "Solar strike", x: [w.t[0], w.t[w.t.length - 1]], y: [K, K], line: { color: t.s.D, width: 2, dash: "dot" }, yaxis: "y", hoverinfo: "skip" },
+    { type: "bar", name: "Buyer receives ($k, 100 MW)", x: w.t, y: settle.map((v) => (v > 0 ? v : 0)), marker: { color: t.s.C }, yaxis: "y2", hovertemplate: "%{y:.1f} $k<extra>Buyer receives</extra>" },
+    { type: "bar", name: "Buyer pays", x: w.t, y: settle.map((v) => (v < 0 ? v : 0)), marker: { color: t.s.Custom }, yaxis: "y2", hovertemplate: "%{y:.1f} $k<extra>Buyer pays</extra>" },
+  ], {
+    grid: { rows: 2, columns: 1, roworder: "top to bottom" },
+    yaxis: { domain: [0.55, 1], title: { text: "$/MWh" }, tickprefix: "$" },
+    yaxis2: { domain: [0, 0.42], title: { text: "$k per hour" }, gridcolor: t.grid, tickfont: { color: t.text2 }, zerolinecolor: t.base },
+    xaxis: { anchor: "y2", type: "date", tickformat: "%a %b %d" }, hovermode: "x unified", bargap: 0, barmode: "relative", margin: { t: 34 },
+  }, { columns: ["Hour", "Hub $/MWh", "Settlement $k (100 MW)"], rows: w.t.map((x, i) => [x, w.hub[i], settle[i]]) });
+
+  const comp = r.deterministic.components, sz = r.sizes_mw;
+  const rows = [];
+  const tech = (k, label, strike) => {
+    if (!sz[k]) return;
+    rows.push(`<tr><td>${label}</td><td class="wrap">${inp[`${k}_structure`] === "physical" ? "Physical, delivered" : "Virtual, pay-as-produced"}</td><td>SP15 hub</td><td>${mw(sz[k])}</td><td>${usd(strike)}</td><td>${Math.round(r.annual_mwh[k] / 1000).toLocaleString()} GWh</td><td>${usd(r.break_even[k], 1)}</td><td>${M(-comp[k][0], 1)}</td></tr>`);
+  };
+  tech("solar", "Solar PPA", inp.solar_strike);
+  tech("wind", "Wind PPA", inp.wind_strike);
+  if (sz.swap) rows.push(`<tr><td>Block swap</td><td class="wrap">Financial, flat MW every hour</td><td>SP15 hub</td><td>${mw(sz.swap)}</td><td>${usd(inp.swap_strike)}</td><td>${Math.round(r.annual_mwh.swap / 1000).toLocaleString()} GWh</td><td>${usd(r.break_even.swap, 1)}</td><td>${M(-comp.swap[0], 1)}</td></tr>`);
+  $("#contract-table").innerHTML = rows.length
+    ? `<table><thead><tr><th>Contract</th><th>Structure</th><th>Settles at</th><th>Size</th><th>Strike</th><th>Volume / yr</th><th>Break-even</th><th class="wrap">Year-1 settlement</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+       <p class="note">A negative settlement is a payment by the buyer. It is offset by the market value of the power the buyer still buys from the grid.</p>`
+    : `<p class="note">No contracts: this portfolio buys everything at the market price. Add shares on the Portfolio simulator page.</p>`;
+}
+
+// ------------------------------------------------------------------ 4. portfolio
+function renderPortfolio() {
+  const r = S.result, a = S.presetRes.A, t = T(), inp = S.inputs;
+  const sz = r.sizes_mw;
+  $("#alloc-note").textContent = `Sizes: solar ${mw(sz.solar || 0)}, wind ${mw(sz.wind || 0)}, swap ${mw(sz.swap || 0)} flat. Fixed-price share ${pct(r.matching.fixed_price_share)}${r.matching.fixed_price_share > 1 ? " (over-hedged: some hours sell surplus back)" : ""}.`;
+  $("#portfolio-tiles").innerHTML = [
+    tile("Expected 15-year cost", M(r.risk.expected), `${deltaSpan(r.risk.expected - a.risk.expected)} vs A`),
+    tile("Worst-5% average", M(r.risk.cvar95), `${deltaSpan(r.risk.cvar95 - a.risk.cvar95)} vs A`),
+    tile("Levelized cost", `${usd(r.deterministic.levelized, 1)}/MWh`, `A: ${usd(a.deterministic.levelized, 1)}`),
+    tile("Hourly clean match", pct(r.matching.hourly_cfe), `Annual ${pct(r.matching.annual_matching)}`),
+  ].join("");
+
+  const yrs = r.deterministic.years;
+  const unitTr = [
+    { type: "scatter", mode: "lines", name: "A. Market only", x: yrs, y: r.deterministic.unit_cost_A, line: { color: t.s.A, width: 2 } },
+  ];
+  STRATS.slice(1).forEach((k) => unitTr.push({ type: "scatter", mode: "lines", name: stratName(k), x: yrs, y: S.presetRes[k].deterministic.unit_cost, line: { color: t.s[k], width: 1.5 }, opacity: 0.5 }));
+  unitTr.push({ type: "scatter", mode: "lines+markers", name: "Your portfolio", x: yrs, y: r.deterministic.unit_cost, line: { color: t.s.Custom, width: 3 }, marker: { size: 6 } });
+  Charts.plot("ch-unit", unitTr, { yaxis: { title: { text: "$/MWh consumed" }, tickprefix: "$" }, hovermode: "x unified", margin: { t: 50 } });
+
+  const cats = [...STRATS.map(stratName), "Your portfolio"];
+  const fixed = [...STRATS.map((k) => Math.min(1, S.presetRes[k].matching.fixed_price_share)), Math.min(1, r.matching.fixed_price_share)];
+  Charts.plot("ch-fixed", [
+    { type: "bar", orientation: "h", name: "Fixed price", y: cats, x: fixed.map((v) => v * 100), marker: { color: t.s.D }, text: fixed.map((v) => pct(v)), textposition: "inside", insidetextanchor: "start", textfont: { color: "#fff" }, hovertemplate: "%{y}: %{x:.0f}% fixed<extra></extra>" },
+    { type: "bar", orientation: "h", name: "Floating (market)", y: cats, x: fixed.map((v) => (1 - v) * 100), marker: { color: t.s.A }, hovertemplate: "%{y}: %{x:.0f}% floating<extra></extra>" },
+  ], { barmode: "stack", xaxis: { ticksuffix: "%", range: [0, 100] }, yaxis: { autorange: "reversed", showgrid: false }, margin: { l: 150, t: 44 }, bargap: 0.3 },
+  { columns: ["Strategy", "Fixed %", "Floating %"], rows: cats.map((c, i) => [c, fixed[i] * 100, (1 - fixed[i]) * 100]) });
+
+  const c = r.deterministic.components;
+  const items = [["Grid", c.grid[0]], ["Solar PPA", c.solar ? c.solar[0] : 0], ["Wind PPA", c.wind ? c.wind[0] : 0], ["Swap", c.swap[0]]];
+  if (c.surplus_basis[0]) items.push(["Basis", c.surplus_basis[0]]);
+  const shown = items.filter(([, v]) => Math.abs(v) > 1);
+  Charts.plot("ch-components", [{
+    type: "waterfall", orientation: "v", x: [...shown.map((x) => x[0]), "Net"], y: [...shown.map((x) => x[1] / 1e6), 0],
+    measure: [...shown.map(() => "relative"), "total"], textposition: "outside", cliponaxis: false,
+    text: [...shown.map((x) => `${x[1] >= 0 ? "+" : "−"}$${Math.abs(x[1] / 1e6).toFixed(0)}M`), `$${(c.net[0] / 1e6).toFixed(0)}M`],
+    textfont: { color: t.text2 }, connector: { line: { color: t.base, width: 1 } },
+    increasing: { marker: { color: t.s.A } }, decreasing: { marker: { color: t.s.C } }, totals: { marker: { color: t.s.D } },
+    hovertemplate: "%{x}: %{y:,.1f} $M<extra></extra>",
+  }], { yaxis: { title: { text: "$M, year 1" }, tickprefix: "$" }, showlegend: false, margin: { t: 24 } },
+  { columns: ["Item", "Year-1 $M (cost +)"], rows: [...shown.map((x) => [x[0], x[1] / 1e6]), ["Net cost", c.net[0] / 1e6]] });
+
+  const sc = [...STRATS.map((k) => [stratName(k), S.presetRes[k].deterministic, t.s[k]]), ["Your portfolio", r.deterministic, t.s.Custom]];
+  Charts.plot("ch-scen", [
+    ...sc.map(([n, d, col]) => ({ type: "scatter", mode: "lines", x: [d.pv_low / 1e6, d.pv_high / 1e6], y: [n, n], line: { color: col, width: 6 }, opacity: 0.35, showlegend: false, hoverinfo: "skip" })),
+    { type: "scatter", mode: "markers", name: "Low (× 0.7)", x: sc.map((x) => x[1].pv_low / 1e6), y: sc.map((x) => x[0]), marker: { symbol: "line-ns-open", size: 14, color: t.text2, line: { width: 2 } }, hovertemplate: "%{y} low: $%{x:,.0f}M<extra></extra>" },
+    { type: "scatter", mode: "markers", name: "Base", x: sc.map((x) => x[1].pv_cost / 1e6), y: sc.map((x) => x[0]), marker: { size: 11, color: sc.map((x) => x[2]), line: { color: t.surface, width: 2 } }, hovertemplate: "%{y} base: $%{x:,.0f}M<extra></extra>" },
+    { type: "scatter", mode: "markers", name: "High (× 1.5)", x: sc.map((x) => x[1].pv_high / 1e6), y: sc.map((x) => x[0]), marker: { symbol: "line-ns-open", size: 14, color: t.text, line: { width: 2 } }, hovertemplate: "%{y} high: $%{x:,.0f}M<extra></extra>" },
+  ], { xaxis: { title: { text: "15-year PV cost ($M)" }, tickprefix: "$" }, yaxis: { autorange: "reversed", showgrid: false }, margin: { l: 150, t: 30 } },
+  { columns: ["Strategy", "Low $M", "Base $M", "High $M"], rows: sc.map(([n, d]) => [n, d.pv_low / 1e6, d.pv_cost / 1e6, d.pv_high / 1e6]) });
+}
+
+// ------------------------------------------------------------------ 5. risk
+function renderRisk() {
+  const r = S.result, a = S.presetRes.A, t = T();
+  const rk = r.risk;
+  $("#risk-tiles").innerHTML = [
+    tile("Expected PV cost", M(rk.expected), `A: ${M(a.risk.expected)}`, "Mean of 2,000 simulated 15-year present values."),
+    tile("VaR 95", M(rk.var95), `A: ${M(a.risk.var95)}`, "95th percentile of PV cost: 1 future in 20 costs more than this."),
+    tile("CVaR 95", M(rk.cvar95), `${deltaSpan(rk.cvar95 - a.risk.cvar95)} vs A`, "Average PV cost of the worst 5% of futures (beyond VaR)."),
+    tile("Hedge value", Msigned(rk.hedge_value_mean), `5th to 95th pct: ${Msigned(rk.hedge_value_p05)} to ${Msigned(rk.hedge_value_p95)}`, "PV cost of A − PV cost of this portfolio, path by path. Positive = the hedge saved money."),
+    tile("Chance the hedge costs money", pct(rk.prob_hedge_loses), "Share of futures where A was cheaper", "Share of the 2,000 paths in which buying from the market would have been cheaper."),
+    tile("Risk reduction", pct(rk.hedge_effectiveness), "vs standard deviation of A", "1 − sd(portfolio) / sd(A)."),
+  ].join("");
+
+  const bins = rk.hist_bins, mids = bins.slice(0, -1).map((b, i) => (b + bins[i + 1]) / 2e6);
+  const n = rk.hist.reduce((x, y) => x + y, 0);
+  const share = (h) => h.map((v) => (v / n) * 100);
+  const ymax = Math.max(...share(rk.hist), ...share(rk.hist_A)) * 1.1;
+  Charts.plot("ch-hist", [
+    { type: "bar", name: "A. Market only", x: mids, y: share(rk.hist_A), marker: { color: t.s.A }, opacity: 0.85, hovertemplate: "$%{x:,.0f}M: %{y:.1f}% of futures<extra>A</extra>" },
+    { type: "bar", name: "Your portfolio", x: mids, y: share(rk.hist), marker: { color: t.s.Custom }, opacity: 0.8, hovertemplate: "$%{x:,.0f}M: %{y:.1f}% of futures<extra>Yours</extra>" },
+    { type: "scatter", mode: "lines+text", x: [a.risk.cvar95 / 1e6, a.risk.cvar95 / 1e6], y: [0, ymax], line: { color: t.text2, width: 1.5, dash: "dash" }, text: ["", "CVaR A"], textposition: "top center", textfont: { color: t.text2 }, showlegend: false, hoverinfo: "skip" },
+    { type: "scatter", mode: "lines+text", x: [rk.cvar95 / 1e6, rk.cvar95 / 1e6], y: [0, ymax], line: { color: t.text, width: 1.5, dash: "dash" }, text: ["", "CVaR yours"], textposition: "top center", textfont: { color: t.text }, showlegend: false, hoverinfo: "skip" },
+  ], { barmode: "overlay", bargap: 0.05, xaxis: { title: { text: "15-year PV cost ($M); the last bar includes every higher cost" }, tickprefix: "$" }, yaxis: { title: { text: "% of futures" }, ticksuffix: "%", range: [0, ymax * 1.08] }, margin: { t: 40 } },
+  { columns: ["PV cost bin $M", "A % of futures", "Yours % of futures"], rows: mids.map((x, i) => [x, share(rk.hist_A)[i], share(rk.hist)[i]]) });
+
+  const yrs = r.deterministic.years;
+  const band = (res, col, name) => [
+    { type: "scatter", mode: "lines", x: yrs, y: res.risk.annual_p95.map((v) => v / 1e6), line: { width: 0 }, showlegend: false, hoverinfo: "skip" },
+    { type: "scatter", mode: "lines", x: yrs, y: res.risk.annual_p05.map((v) => v / 1e6), line: { width: 0 }, fill: "tonexty", fillcolor: hexA(col, 0.14), showlegend: false, hoverinfo: "skip" },
+    { type: "scatter", mode: "lines", name, x: yrs, y: res.risk.annual_p50.map((v) => v / 1e6), line: { color: col, width: 2 }, customdata: yrs.map((_, i) => [res.risk.annual_p05[i] / 1e6, res.risk.annual_p95[i] / 1e6]), hovertemplate: `${name}: median $%{y:.0f}M (5–95%: $%{customdata[0]:.0f}M to $%{customdata[1]:.0f}M)<extra></extra>` },
+  ];
+  Charts.plot("ch-fan", [...band(a, t.s.A, "A. Market only"), ...band(r, t.s.Custom, "Your portfolio")],
+    { yaxis: { title: { text: "Annual net cost ($M)" }, tickprefix: "$" }, hovermode: "x unified", margin: { t: 36 } },
+    { columns: ["Year", "A p5", "A median", "A p95", "Yours p5", "Yours median", "Yours p95"], rows: yrs.map((y, i) => [String(y), a.risk.annual_p05[i] / 1e6, a.risk.annual_p50[i] / 1e6, a.risk.annual_p95[i] / 1e6, r.risk.annual_p05[i] / 1e6, r.risk.annual_p50[i] / 1e6, r.risk.annual_p95[i] / 1e6]) });
+
+  const at = S.dash.attribution_std;
+  const drivers = [["price", "Price", t.s.D], ["volume", "Volume", t.s.Custom], ["basis", "Basis", t.s.C]];
+  Charts.plot("ch-attr", drivers.map(([k, name, col]) => ({ type: "bar", name, x: at.map((x) => x.strategy), y: at.map((x) => x[k] / 1e6), marker: { color: col }, hovertemplate: `%{x} ${name}: $%{y:.1f}M<extra></extra>` })),
+    { barmode: "group", bargap: 0.3, bargroupgap: 0.08, yaxis: { title: { text: "Std dev, $M" }, tickprefix: "$" }, margin: { t: 36 } },
+    { columns: ["Strategy", "Price $M", "Volume $M", "Basis $M"], rows: at.map((x) => [x.strategy, x.price / 1e6, x.volume / 1e6, x.basis / 1e6]) });
+
+  const tor = S.dash.tornado_D.filter((x) => x.swing > 1).slice().reverse();
+  Charts.plot("ch-tornado", [
+    { type: "bar", orientation: "h", name: "Input lower", y: tor.map((x) => x.input), x: tor.map((x) => x.low_case / 1e6), marker: { color: t.s.C }, hovertemplate: "%{y}, lower: %{x:+.0f} $M<extra></extra>" },
+    { type: "bar", orientation: "h", name: "Input higher", y: tor.map((x) => x.input), x: tor.map((x) => x.high_case / 1e6), marker: { color: t.s.Custom }, hovertemplate: "%{y}, higher: %{x:+.0f} $M<extra></extra>" },
+  ], { barmode: "overlay", xaxis: { title: { text: "Change in PV cost ($M)" }, zeroline: true }, yaxis: { showgrid: false }, margin: { l: 210, t: 36 }, bargap: 0.35 },
+  { columns: ["Input", "Lower $M", "Higher $M", "Swing $M"], rows: tor.slice().reverse().map((x) => [x.input, x.low_case / 1e6, x.high_case / 1e6, x.swing / 1e6]) });
+
+  const pv = S.dash.physical_vs_virtual;
+  const xcat = [pv.flatMap((x) => [x.strategy, x.strategy]), pv.flatMap(() => ["Expected", "CVaR 95"])];
+  Charts.plot("ch-phys", [
+    { type: "bar", name: "Virtual", x: xcat, y: pv.flatMap((x) => [x.virtual_expected / 1e6, x.virtual_cvar95 / 1e6]), marker: { color: t.s.D }, hovertemplate: "Virtual %{x}: $%{y:,.0f}M<extra></extra>" },
+    { type: "bar", name: "Physical", x: xcat, y: pv.flatMap((x) => [x.physical_expected / 1e6, x.physical_cvar95 / 1e6]), marker: { color: t.s.C }, hovertemplate: "Physical %{x}: $%{y:,.0f}M<extra></extra>" },
+  ], { barmode: "group", bargap: 0.3, yaxis: { title: { text: "15-year PV ($M)" }, tickprefix: "$" }, margin: { t: 36 } },
+  { columns: ["Strategy", "Virtual expected", "Physical expected", "Virtual CVaR 95", "Physical CVaR 95"], rows: pv.map((x) => [x.strategy, x.virtual_expected / 1e6, x.physical_expected / 1e6, x.virtual_cvar95 / 1e6, x.physical_cvar95 / 1e6]) });
+}
+
+function hexA(hex, a) {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// ------------------------------------------------------------------ 6. hourly
+function renderHourly() {
+  const r = S.result, mt = r.matching, t = T();
+  $("#hourly-tiles").innerHTML = [
+    tile("Annual matching", pct(mt.annual_matching), "Clean MWh ÷ consumption", "Contracted solar and wind output over the year ÷ annual consumption."),
+    tile("Hourly (24/7) matching", pct(mt.hourly_cfe), `${pct(Math.max(0, mt.annual_matching - mt.hourly_cfe))} lost to timing`, "Σ min(clean MWh, load) each hour ÷ consumption."),
+    tile("Surplus clean energy", pct(mt.surplus_share), "Generated above load in its hour", "Clean MWh produced in hours when it exceeds the load. Counts for annual but not hourly matching."),
+    tile("Grid energy share", pct(1 - mt.hourly_cfe), "Hours not covered by contracted clean MWh", "1 − hourly matching. Block swaps fix price but not carbon."),
+  ].join("");
+
+  const i = S.month - 1, hours = [...Array(24).keys()];
+  const d = mt.avg_day;
+  Charts.plot("ch-day", [
+    { type: "scatter", mode: "lines", name: "Solar", x: hours, y: d.solar[i], stackgroup: "g", line: { color: t.s.B, width: 1 }, fillcolor: hexA(t.s.B, 0.55), hovertemplate: "%{y:.0f} MW<extra>Solar</extra>" },
+    { type: "scatter", mode: "lines", name: "Wind", x: hours, y: d.wind[i], stackgroup: "g", line: { color: t.s.C, width: 1 }, fillcolor: hexA(t.s.C, 0.55), hovertemplate: "%{y:.0f} MW<extra>Wind</extra>" },
+    { type: "scatter", mode: "lines", name: "Data center load", x: hours, y: d.load[i], line: { color: t.text, width: 2.5 }, hovertemplate: "%{y:.0f} MW<extra>Load</extra>" },
+  ], { xaxis: { title: { text: `Hour of day (local), ${MONTHS[i]} average` }, dtick: 2 }, yaxis: { title: { text: "MW" }, rangemode: "tozero" }, hovermode: "x unified", margin: { t: 36 } });
+
+  const z = mt.cfe_heat.map((row) => row.map((v) => v * 100));
+  Charts.plot("ch-cfe", [{
+    type: "heatmap", z, x: hours, y: MONTHS, colorscale: Charts.SEQ, zmin: 0, zmax: 100, xgap: 2, ygap: 2,
+    colorbar: { title: { text: "% matched", side: "right" }, thickness: 10, outlinewidth: 0, ticksuffix: "%", tickfont: { color: t.text2 } },
+    hovertemplate: "%{y}, %{x}:00<br>%{z:.0f}% of load matched<extra></extra>",
+  }], { xaxis: { title: { text: "Hour of day (local)" }, dtick: 2, showgrid: false }, yaxis: { autorange: "reversed", showgrid: false } },
+  { columns: ["Month", ...hours.map((h) => `${h}:00`)], rows: z.map((row, k) => [MONTHS[k], ...row]) });
+}
+
+// ------------------------------------------------------------------ 7. method
+function renderMethod() {
+  renderAssumptions();
+  const dq = S.dash.data_quality.checks || [];
+  const tbl = document.createElement("table");
+  tbl.innerHTML = "<thead><tr><th>Check</th><th>Result</th><th class='wrap'>Detail</th></tr></thead>";
+  const tb = tbl.createTBody();
+  dq.forEach((c) => {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = c.name;
+    tr.insertCell().textContent = c.passed ? "✓ Passed" : "✗ Failed";
+    const td = tr.insertCell(); td.className = "wrap"; td.textContent = c.detail;
+  });
+  $("#dq-table").replaceChildren(tbl);
+}
+
+function renderAssumptions() {
+  const q = ($("#assump-search").value || "").toLowerCase();
+  const rows = S.dash.assumptions.filter((a) => !q || Object.values(a).join(" ").toLowerCase().includes(q));
+  const tbl = document.createElement("table");
+  tbl.className = "left";
+  tbl.innerHTML = "<thead><tr><th>ID</th><th class='wrap'>Parameter</th><th>Value</th><th>Unit</th><th>Tag</th><th class='wrap'>Source</th></tr></thead>";
+  const tb = tbl.createTBody();
+  rows.forEach((a) => {
+    const tr = tb.insertRow();
+    [a.id, a.parameter, a.value, a.unit, a.tag, a.source].forEach((v, i) => {
+      const td = tr.insertCell();
+      td.textContent = v;
+      if (i === 1 || i === 5) td.className = "wrap";
+      if (i === 4) { td.textContent = ""; const s = document.createElement("span"); s.className = "tag"; s.textContent = v; td.appendChild(s); }
+    });
+  });
+  $("#assump-table").replaceChildren(tbl);
+}

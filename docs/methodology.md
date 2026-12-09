@@ -228,3 +228,46 @@ The tornado chart moves one input at a time on strategy D's base-case PV cost: s
 - There is one load shape, and load growth carries no risk.
 - The physical PPA uses the hub as the project node. A real project's node adds its own basis.
 - Counterparty credit risk, collateral and accounting treatment are out of scope.
+
+# Step 4: Interactive dashboard
+
+## 1. How the dashboard calculates
+
+The dashboard is a static site (`index.html`, `web/`). It runs the project's own Python package in the browser with [Pyodide](https://pyodide.org), so the numbers on screen come from the same tested code as the reports.
+
+`scripts/build_dashboard_data.py` writes four files to `web/data/`:
+
+| File | Content | Size |
+|---|---|---|
+| `hourly_2025.csv` | Hub and load prices, solar and wind output per MW, load (8,760 rows) | 0.5 MB |
+| `mc_aggregates.npz` | The Monte Carlo building blocks for 2,000 paths x 15 years (float32) | 1.7 MB |
+| `meta.json` | Finance inputs the blocks were built with, default inputs | small |
+| `dashboard.json` | Precomputed results for A to D24, market analysis, frontier, attribution, tornado, assumptions | 0.5 MB |
+
+`src/ppa_engine/web.py` turns any set of inputs into results. Because every settlement is linear in contract size, output and the price level, any mix, strike, negative-price rule, structure or escalation is a linear combination of the saved blocks:
+
+```
+price terms x F_new(y) / F_built(y)     when market escalation changes
+PV with DF(y) = 1 / (1 + r)^y            at the chosen discount rate
+```
+
+One approximation: for a physical contract, the basis lost on surplus energy is computed at expected (P50) output and then scaled by each path's price level and basis multiplier. It is within 0.1% of the exact engine on the project data (tested in `tests/test_step4_web.py`).
+
+Each update takes about 20 ms in the browser. Precomputed results appear immediately; sliders unlock when the engine has loaded (about 5 to 15 seconds on first visit).
+
+## 2. Pages
+
+| Page | Answers |
+|---|---|
+| 1. Executive summary | Recommendation for a 50% annual or 60% hourly target, KPIs, cost-vs-risk frontier, comparison table, key risks, contract asks |
+| 2. Market intelligence | Hour-by-month prices, capture prices, duration curve, negative hours |
+| 3. PPA contract builder | Strikes, escalator, negative-price rule, physical or virtual, break-even strikes, an hourly settlement example |
+| 4. Portfolio simulator | Solar, wind and swap shares; cost path, fixed vs floating share, cost components, price scenarios |
+| 5. Risk analysis | Cost distribution, VaR and CVaR, annual fan chart, risk attribution, tornado, physical vs virtual |
+| 6. Hourly energy | Average day of load vs clean generation, hourly matching heatmap |
+| 7. Methodology and sources | Formulas, data sources, assumptions register, data-quality checks, links to the write-ups |
+
+## 3. Design
+
+Material and Human Interface Guidelines principles, with no brand assets: cards, the system font, one accent color, light and dark mode, and motion kept short. Each strategy has one fixed color on every chart. The palette was checked for color-vision deficiency. Every chart has a table view, and every headline number has a tooltip with its formula.
+

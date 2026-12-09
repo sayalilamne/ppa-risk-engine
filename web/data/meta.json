@@ -1,0 +1,33 @@
+{
+ "finance_inputs": {
+  "reference_year": 2025,
+  "start_year": 2027,
+  "term_years": 15,
+  "discount_rate": 0.075,
+  "price_escalation": 0.025,
+  "adder": 0.0
+ },
+ "defaults": {
+  "solar_degradation": 0.005,
+  "wind_degradation": 0.0,
+  "inputs": {
+   "solar_share": 0.0,
+   "wind_share": 0.5,
+   "swap_share": 0.6,
+   "solar_strike": 55.0,
+   "wind_strike": 65.0,
+   "swap_strike": 40.0,
+   "strike_escalator": 0.0,
+   "negative_price_rule": "none",
+   "solar_structure": "virtual",
+   "wind_structure": "virtual",
+   "discount_rate": 0.075,
+   "price_escalation": 0.025,
+   "scenario_low": 0.7,
+   "scenario_high": 1.5,
+   "alpha": 0.95
+  }
+ },
+ "n_paths": 2000,
+ "seed": 42
+}

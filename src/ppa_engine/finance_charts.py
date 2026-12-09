@@ -10,7 +10,7 @@ import pandas as pd
 
 from .charts import AQUA, BLUE, ORANGE, TEXT, TEXT2, YELLOW, _save
 
-STRAT_COLORS = {"A": TEXT2, "B": YELLOW, "C": AQUA, "D": BLUE, "D24": "#7b5cd6"}
+STRAT_COLORS = {"A": TEXT2, "B": YELLOW, "C": AQUA, "D": BLUE, "D24": "#6a4ce2"}
 
 
 def cost_range(summary: pd.DataFrame, out: Path) -> Path:
