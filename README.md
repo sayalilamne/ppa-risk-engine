@@ -1,6 +1,10 @@
-# Data Center Power Procurement & PPA Financial Risk Engine
+# Module 2: Data Center Power Procurement & Risk Engine
 
 A decision engine for a hypothetical **250 MW AI data center in California** that has to choose how to buy electricity over a **15-year horizon**. It compares grid purchases, solar and wind virtual PPAs and a fixed-price hedge on expected cost, downside risk and clean-energy matching, then makes a recommendation a CFO can act on.
+
+**Business question:** how should a 250 MW data center procure electricity over 15 years while managing cost, volatility and clean-energy targets?
+
+This is a **buyer-side** procurement model, kept separate from developer-side project finance.
 
 Built as a portfolio project by Sayali Lamne. It follows the [BYOG Energy Mix Decision Matrix](https://github.com/sayalilamne/energy-market-analysis).
 
@@ -8,10 +12,10 @@ Built as a portfolio project by Sayali Lamne. It follows the [BYOG Energy Mix De
 
 | Step | Scope | Status |
 |---|---|---|
-| 1. Spec and data foundation | [Requirements](docs/requirements.md), public hourly data for 2025, assumptions, data quality, market analysis | In review |
-| 2. Settlement and finance engine | Hourly VPPA, physical PPA and swap settlement, 15-year cash flows, NPV, break-even strikes, annual and hourly matching, [Excel model](outputs/finance/ppa_financial_model.xlsx) | In review |
-| 3. Risk engine and optimizer | Monte Carlo, VaR and CVaR, hedge value, cost-versus-risk frontier | Planned |
-| 4. Executive dashboard | Seven-page static site with a written recommendation | Planned |
+| 1. Spec and data foundation | [Requirements](docs/requirements.md), public hourly data for 2025, assumptions, data quality, market analysis | Done |
+| 2. Settlement and finance engine | Hourly VPPA, physical PPA and swap settlement, 15-year cash flows, NPV, break-even strikes, annual and hourly matching, [Excel model](outputs/finance/ppa_financial_model.xlsx) | Done |
+| 3. Risk engine and optimizer | Monte Carlo, VaR and CVaR, price, volume, shape and basis risk, physical/virtual switch, cost-versus-risk frontier | Next |
+| 4. Interactive dashboard | Seven-page site with Google- and Apple-inspired design and a written recommendation | Planned |
 
 ## The four strategies
 
