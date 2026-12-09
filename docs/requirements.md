@@ -22,6 +22,8 @@ A company is building a **250 MW (peak) AI data center in Southern California** 
 
 > **How should a 250 MW data center procure electricity over 15 years while managing cost, volatility and clean-energy targets?**
 
+Equivalent framing used in the portfolio: **how should a data center procure electricity and manage long-term energy price risk?**
+
 In practice: what combination of grid electricity, solar and wind PPAs (physical or virtual) and fixed-price hedges gives the best balance of expected cost, downside risk and clean-energy performance?
 
 ## 1a. Scope coverage
@@ -44,7 +46,35 @@ Every feature in the module brief, where it lives in the model, and when it is b
 | VaR and CVaR | VaR 95 and CVaR 95 of 15-year PV cost and of annual cost | 3 | Planned |
 | Procurement portfolio optimization | Search over solar share, wind share and swap size for lowest expected cost, lowest CVaR and a balanced objective; cost-vs-risk frontier | 3 | Planned |
 | Hourly clean-energy matching | Hourly CFE reported beside annual matching for every strategy | 2 | Built |
-| Interactive dashboard | Seven pages with Google- and Apple-inspired design (section 8a) | 4 | Planned |
+| 15-year procurement analysis | Contract years 2027 to 2041, escalation, NPV and levelized cost | 2 | Built |
+| Price scenarios | Deterministic x0.7 / x1.5 now; stochastic paths in step 3 | 2, 3 | Partly built |
+| Interactive dashboard | Seven pages with Google- and Apple-inspired design (section 8a), adjustable inputs, hosted on GitHub Pages | 4 | Planned |
+
+## 1b. Where this module sits in the portfolio
+
+Three projects, one story: **what to build, how to buy it, and how the seller finances it.**
+
+| Layer | Project | Perspective | Question it answers |
+|---|---|---|---|
+| 1 | [BYOG Energy Mix Decision Matrix](https://github.com/sayalilamne/energy-market-analysis) | Data center planner | Which energy mix fits this site, workload and carbon goal? |
+| 2 | **This module: Power Procurement & PPA Risk Engine** | **Buyer (offtaker)** | How should the data center contract for that energy, and how much price and volume risk remains? |
+| 3 | Renewable project finance engine (planned, separate repo, built from the course's solar project finance model) | Seller (developer and investors) | What PPA price does a solar project need to meet its lenders' and investors' targets? |
+
+**How the layers connect:**
+
+- **Layer 1 to 2:** the BYOG tool's chosen region (CAISO), technologies (solar, wind) and PPA preference (virtual or physical) become this module's default strategy settings. The dashboard links back to BYOG.
+- **Layer 2 to 3:** the two models meet at the **PPA strike price**. The developer model gives the *lowest* strike the project can accept (the price that hits its target equity IRR and debt coverage). This module gives the *highest* strike worth paying (the break-even strike plus the value the buyer puts on certainty and RECs). The gap between them is the **negotiation zone**, and a dashboard panel will show it once layer 3 exists.
+- **Shared contract terms:** term, strike, escalation, pay-as-produced vs fixed volume, share of output contracted and REC/certificate treatment use the same names in both models, so a contract can be passed between them as one JSON record.
+
+**What stays out of this module:** construction costs, depreciation, debt sculpting, DSCR covenants, reserve accounts, tax and equity returns. Those are the developer engine's job. This module treats the developer as a counterparty that offers a strike.
+
+## 1c. Delivery format
+
+| Part | Role |
+|---|---|
+| Python package (`src/ppa_engine`) | The calculation engine: data, settlement, finance, risk, optimization. Fully tested |
+| Excel model | Auditable financial model with live formulas, for reviewers who think in spreadsheets |
+| GitHub Pages dashboard | A link anyone can open. Users adjust inputs (shares, strikes, physical/virtual, negative-price rule, discount rate, price scenario) and results update in the browser. Light calculations run in the browser with Pyodide; Monte Carlo results are precomputed and loaded as data |
 
 ## 2. Users and decisions
 
