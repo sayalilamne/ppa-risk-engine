@@ -1,4 +1,8 @@
-# Requirements: Data Center Power Procurement & PPA Financial Risk Engine
+# Requirements: Module 2, Data Center Power Procurement & Risk Engine
+
+**Deliverable:** an interactive procurement strategy and risk optimization engine.
+
+**Boundary:** this is a **buyer-side** procurement model. It answers what the data center pays, what it receives or owes under its contracts, and how much risk remains. Developer-side project finance (project capex, debt sizing, tax equity, developer returns) belongs to a separate project finance engine and is not modeled here.
 
 | | |
 |---|---|
@@ -14,9 +18,33 @@ A company is building a **250 MW (peak) AI data center in Southern California** 
 2. **Cost certainty**: a CFO needs a budget that will not double in a heat wave or a gas price shock.
 3. **Clean energy**: a public commitment to renewable energy, with growing pressure to match consumption hour by hour (24/7 carbon-free energy), not only annually.
 
-The tool answers one primary question:
+**Business question:**
 
-> **What combination of grid electricity, solar PPAs, wind PPAs and financial hedges gives the best balance of expected cost, downside risk and clean-energy performance over 15 years?**
+> **How should a 250 MW data center procure electricity over 15 years while managing cost, volatility and clean-energy targets?**
+
+In practice: what combination of grid electricity, solar and wind PPAs (physical or virtual) and fixed-price hedges gives the best balance of expected cost, downside risk and clean-energy performance?
+
+## 1a. Scope coverage
+
+Every feature in the module brief, where it lives in the model, and when it is built.
+
+| Feature | How the model covers it | Step | Status |
+|---|---|---|---|
+| Grid electricity exposure | All load bought hourly at the SCE load-zone price; strategy A is fully unhedged | 1, 2 | Built |
+| Solar and wind PPAs | Hourly profiles from 2025 weather; contracts sized as a share of annual load | 1, 2 | Built |
+| Fixed vs floating pricing | Floating = grid purchases at the hourly market price. Fixed = VPPA strike, physical PPA strike or block-swap strike, with optional escalator. The dashboard shows each strategy's fixed vs floating share of consumption | 2, 4 | Built (engine); share display in step 4 |
+| Physical vs virtual PPAs | Both settlement formulas built and tested. Step 3 adds a physical/virtual switch per contract so strategies can be compared both ways | 2, 3 | Formulas built; switch in step 3 |
+| Market settlement calculations | Hourly VPPA, physical PPA and swap settlement with negative-price rules; buyer-side sign convention | 2 | Built |
+| Market price exposure | Hourly price exposure by strategy; deterministic price scenarios now, stochastic in step 3 | 2, 3 | Partly built |
+| Price risk | Monte Carlo on price level and volatility | 3 | Planned |
+| Volume risk | Generation drawn around P50 with a P90 calibration | 3 | Planned |
+| Shape risk | Cost of the gap between when projects generate and when the data center consumes, reported per contract (see 5a) | 3 | Planned |
+| Basis risk | SCE load-zone minus SP15 hub spread; measured in step 1, simulated in step 3 | 1, 3 | Measured; simulation planned |
+| Monte Carlo simulation | Thousands of 15-year paths with a fixed seed | 3 | Planned |
+| VaR and CVaR | VaR 95 and CVaR 95 of 15-year PV cost and of annual cost | 3 | Planned |
+| Procurement portfolio optimization | Search over solar share, wind share and swap size for lowest expected cost, lowest CVaR and a balanced objective; cost-vs-risk frontier | 3 | Planned |
+| Hourly clean-energy matching | Hourly CFE reported beside annual matching for every strategy | 2 | Built |
+| Interactive dashboard | Seven pages with Google- and Apple-inspired design (section 8a) | 4 | Planned |
 
 ## 2. Users and decisions
 
@@ -64,6 +92,7 @@ The tool always labels which structure it is evaluating.
 | Virtual PPA (VPPA), pay-as-produced | Financial contract for differences settled at the SP15 hub on actual project output. Buyer receives RECs. | Yes (default) |
 | Physical PPA | Buyer pays strike for delivered energy, settles surplus and shortfall at market | Yes, for comparison |
 | Fixed-price block swap | Financial swap on a flat MW volume every hour, settled at SP15 | Yes (Strategy D) |
+| Floating (index) supply | Buyer pays the hourly load-zone market price for every MWh not covered by a fixed price | Yes (the grid exposure in every strategy) |
 | Fixed-price retail supply | Retailer bears market risk | No: limited availability in California (Direct Access cap); noted as out of scope |
 | Options (caps, collars) | | No: v2 candidate |
 
@@ -78,6 +107,17 @@ NetCost_t = Load_t x P_load_t - VPPA_t - Swap_t + OtherCosts_t
 ```
 
 When the hub price is below the strike, the settlement is negative and the buyer pays the developer.
+
+## 5a. Risk decomposition
+
+The model separates the reasons a hedged portfolio's cost differs from its plan. Here G is contracted generation, L is load, and the 'expected' values come from the base case.
+
+| Risk | What causes it | How it is measured |
+|---|---|---|
+| Price risk | The whole market price level moves | Cost change from simulated price paths on unhedged volume |
+| Volume risk | Projects generate more or less than expected | (Actual G - expected G) x (hub price - strike), plus the extra or missing hedge on load |
+| Shape risk | Generation does not line up with consumption hour by hour | (Load-weighted price - generation-weighted capture price) x contracted MWh |
+| Basis risk | The contract settles at SP15 but the data center pays SCE | Sum over hedged hours of (P_load - P_hub) x hedged MWh |
 
 ## 6. Data requirements
 
@@ -111,6 +151,9 @@ Prices, weather and generation all use the **same calendar year (2025)**, so cor
 | F12 | VaR 95, CVaR 95, hedge value per scenario, hedge effectiveness | 3 |
 | F13 | Optimizer for lowest expected cost, lowest CVaR, and a balanced objective; cost-vs-risk frontier | 3 |
 | F14 | Seven-page dashboard and a written recommendation | 4 |
+| F15 | Physical/virtual switch per contract; strategies comparable under both structures | 3 |
+| F16 | Shape, volume and basis risk reported separately per contract and strategy (section 5a) | 3 |
+| F17 | Fixed vs floating share of consumption shown for every strategy | 4 |
 
 ## 8. Non-functional requirements
 
@@ -119,10 +162,22 @@ Prices, weather and generation all use the **same calendar year (2025)**, so cor
 - **Honest**: illustrative values are labeled; historical data is never invented or edited.
 - **Cheap to host**: static GitHub Pages site, Python in the browser via Pyodide for light recalculation, heavy simulation precomputed.
 
+## 8a. Dashboard design requirements
+
+The dashboard should feel like a polished consumer product, inspired by Google's Material Design and Apple's Human Interface Guidelines. It takes their principles, not their logos, fonts or brand assets.
+
+- **Layout:** card-based, generous white space, one clear headline number per card, a simple left or top navigation for the seven pages.
+- **Typography:** a clean system font stack (system-ui, which renders as SF Pro on Apple devices and Roboto on Android, falling back to Inter), with a clear size hierarchy.
+- **Color:** a calm neutral base with a small, colorblind-safe accent palette. One fixed color per strategy everywhere. Light and dark mode.
+- **Charts:** thin lines, rounded bars, direct labels, hover tooltips, no chart junk. The cost-vs-risk frontier is the hero chart.
+- **Interaction:** sliders and toggles (solar share, wind share, swap size, physical/virtual, negative-price rule) that update results smoothly; short animated transitions.
+- **Explainability:** every number has an info tooltip with its formula and data source, like the BYOG project.
+- **Responsive and accessible:** works on a phone, keyboard navigable, WCAG AA contrast.
+
 ## 9. Out of scope for v1
 
 - Battery storage dispatch and on-site generation.
-- Developer-side project finance (debt sizing, tax equity).
+- Developer-side project finance (project capex, debt sizing, tax equity, developer returns). This belongs to a separate project finance engine.
 - Live data feeds and price forecasting.
 - Utility retail tariffs and demand charges (the buyer is modeled at the wholesale load zone price plus a flat adder).
 - Real-time market settlement (day-ahead only).
