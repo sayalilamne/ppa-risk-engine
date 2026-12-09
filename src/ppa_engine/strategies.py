@@ -42,7 +42,7 @@ def build(df: pd.DataFrame, a: dict) -> list[Portfolio]:
         Portfolio("B", "Fixed-price solar: market + solar VPPA", (solar(float(a["A35"])),)),
         Portfolio("C", "Diversified: market + solar + wind VPPAs",
                   (solar(float(a["A36"])), wind(float(a["A37"])))),
-        Portfolio("D", "Risk-optimized (provisional): solar + wind VPPAs + block swap",
-                  (solar(float(a["A38"])), wind(float(a["A39"]))),
-                  BlockSwap(swap_mw, float(a["A34"]), float(a["A28"]))),
+        Portfolio("D", "Risk-optimized: VPPAs + block swap chosen by the optimizer",
+                  tuple(c for c in (solar(float(a["A38"])), wind(float(a["A39"]))) if c.size_mw > 0),
+                  BlockSwap(swap_mw, float(a["A34"]), float(a["A28"])) if swap_mw > 0 else None),
     ]

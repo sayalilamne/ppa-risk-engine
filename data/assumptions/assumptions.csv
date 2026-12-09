@@ -36,8 +36,22 @@ A34,Block swap strike,40,$/MWh,illustrative,Near the levelized escalated hub ave
 A35,Strategy B: solar share of annual load,0.60,fraction,user-supplied,Model design,,Strategies,
 A36,Strategy C: solar share,0.35,fraction,user-supplied,Model design,,Strategies,
 A37,Strategy C: wind share,0.35,fraction,user-supplied,Model design,,Strategies,
-A38,Strategy D: solar share,0.25,fraction,user-supplied,Provisional; optimizer sets it in step 3,,Strategies,
-A39,Strategy D: wind share,0.35,fraction,user-supplied,Provisional; optimizer sets it in step 3,,Strategies,
-A40,Strategy D: block swap as share of average load,0.30,fraction,user-supplied,Provisional; optimizer sets it in step 3,,Strategies,Flat MW = share x average load
+A38,Strategy D: solar share,0.00,fraction,model output,Optimizer: balanced objective with clean-energy target (step 3),,Strategies,
+A39,Strategy D: wind share,0.50,fraction,model output,Optimizer: balanced objective with clean-energy target (step 3),,Strategies,
+A40,Strategy D: block swap as share of average load,0.60,fraction,model output,Optimizer: balanced objective with clean-energy target (step 3),,Strategies,Flat MW = share x average load
 A41,Price scenario: low,0.70,multiplier,illustrative,Model design,,Finance,All hourly prices x 0.7 for the whole term
 A42,Price scenario: high,1.50,multiplier,illustrative,Model design,,Finance,All hourly prices x 1.5 for the whole term
+A43,Monte Carlo paths,2000,count,user-supplied,Model design,,Risk,Each path is one 15-year future
+A44,Random seed,42,integer,user-supplied,Model design,,Risk,Fixed so every result is reproducible
+A45,Price level volatility,0.15,sd of log level per year,illustrative,Model design,,Risk,Random walk from 2025; mean-preserving
+A46,Intra-day swing volatility,0.25,sd of log multiplier,illustrative,Model design,,Risk,Scales each hour's gap from its daily average
+A47,Max capture-erosion growth,0.03,share of mean price per year,illustrative,Model design,,Risk,Midday price erosion as more solar is built; drawn uniform 0 to max per path
+A48,Basis multiplier volatility,0.40,sd of log multiplier,illustrative,Model design,,Risk,Scales the 2025 SCE minus SP15 spread each year
+A49,Solar annual volume sd,0.04,fraction,estimated,Typical interannual solar variability,,Risk,
+A50,Wind annual volume sd,0.10,fraction,estimated,Typical interannual wind variability; P90 about 13% below P50,,Risk,
+A51,Wind volume vs price-level correlation,-0.30,correlation,illustrative,Model design,,Risk,Calm years tend to have higher prices
+A52,Risk confidence level,0.95,fraction,user-supplied,Model design,,Risk,VaR 95 and CVaR 95
+A53,Clean-energy target (min annual matching) for optimizer,0.50,fraction,user-supplied,Model design,,Optimizer,
+A54,Risk aversion lambda (balanced objective),0.50,weight,user-supplied,Model design,,Optimizer,Weight on CVaR minus expected cost
+A55,Max fixed-price share of load,1.20,fraction,user-supplied,Model design,,Optimizer,Solar + wind + swap shares
+A56,Alternative hourly CFE floor (sensitivity),0.60,fraction,user-supplied,Model design,,Optimizer,Optimizer re-run requiring at least this hourly matching

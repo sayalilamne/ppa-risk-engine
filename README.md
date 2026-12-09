@@ -14,7 +14,7 @@ Built as a portfolio project by Sayali Lamne. It follows the [BYOG Energy Mix De
 |---|---|---|
 | 1. Spec and data foundation | [Requirements](docs/requirements.md), public hourly data for 2025, assumptions, data quality, market analysis | Done |
 | 2. Settlement and finance engine | Hourly VPPA, physical PPA and swap settlement, 15-year cash flows, NPV, break-even strikes, annual and hourly matching, [Excel model](outputs/finance/ppa_financial_model.xlsx) | Done |
-| 3. Risk engine and optimizer | Monte Carlo, VaR and CVaR, price, volume, shape and basis risk, physical/virtual switch, cost-versus-risk frontier | Next |
+| 3. Risk engine and optimizer | Monte Carlo, VaR and CVaR, price, volume, shape and basis risk, physical/virtual switch, cost-versus-risk frontier | In review |
 | 4. Interactive dashboard | Seven-page site with Google- and Apple-inspired design and a written recommendation | Planned |
 
 ## The four strategies
@@ -43,7 +43,7 @@ pip install -r requirements.txt
 python scripts/fetch_caiso_prices.py --year 2025   # about 20 minutes; CAISO throttles requests
 python scripts/fetch_weather.py --year 2025
 python scripts/build_dataset.py --year 2025
-python scripts/run_finance.py
+python scripts/run_risk.py        # Monte Carlo + optimizer; also refreshes step 2 outputs
 python -m pytest
 ```
 

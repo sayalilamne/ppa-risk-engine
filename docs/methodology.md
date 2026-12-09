@@ -128,3 +128,91 @@ The block swap is a price hedge only and adds no clean MWh.
 - One price shape for every year. Price shapes will shift as more solar and storage are built, which step 3 handles with capture-price erosion scenarios.
 - Strategy D's mix is provisional. The step 3 optimizer chooses it.
 - Strikes are illustrative. The break-even strikes show how far each one is from the 2025 market value.
+
+---
+
+# Methodology: step 3 (risk engine and optimizer)
+
+Run with `python scripts/run_risk.py`. It also re-runs step 2, so the step 2 outputs use the optimized strategy D. Results land in `outputs/risk/`.
+
+## 1. Monte Carlo design
+
+The model simulates 2,000 paths (seed 42). Each path is one possible 15-year future. In each contract year, the 2025 hourly shape is transformed by five random drivers:
+
+| Driver | Formula | Default |
+|---|---|---|
+| Price level | Z_y = Z_(y-1) x exp(sigma x eps - sigma^2 / 2), starting in 2025; S = escalation factor x Z | sigma = 15% a year |
+| Intra-day volatility | P = S x (day average + v x (P_2025 - day average)) | log sd of v = 0.25 |
+| Capture-price erosion | Subtract S x mean price x e_y x solar shape, with e_y = min(r x y, 50%) and r drawn from 0 to 3% a year per path | Midday prices sink as more solar is built |
+| Basis | P_load = P_hub + S x b x basis_2025 | log sd of b = 0.40 |
+| Volume | Solar output x (1 + 0.04 eps), wind output x (1 + 0.10 eps). Wind eps is correlated -0.3 with the price shock | Wind P90 is about 13% below P50 |
+
+Every random multiplier has a mean of 1, so the average path stays close to the step 2 base case. The spread is the risk.
+
+## 2. Why it is fast: the aggregate shortcut
+
+Settlement is linear in contract size and output. So for each path and year, the engine stores a few sums: grid cost, the hub price weighted by generation (per MW, for each technology and negative-price rule), generation, and the sum of hub prices for the swap. Any portfolio's cost is then
+
+cost = grid - sum_i MW_i x volume_i x degradation_i x (R_i - K_i x G_i) - Q x (sum of P_hub - K_swap x hours)
+
+A test checks this shortcut against settling every hour directly, path by path, for all three negative-price rules. The two agree to the dollar. This shortcut is what lets the optimizer score about 1,300 mixes across 2,000 paths in seconds.
+
+## 3. Risk metrics
+
+| Metric | Definition |
+|---|---|
+| Expected cost | Mean 15-year PV cost across paths |
+| VaR 95 | 95th percentile of PV cost |
+| CVaR 95 | Mean PV cost of paths at or above VaR 95 (the worst 5%) |
+| Hedge value | Cost of strategy A minus cost of the strategy, path by path |
+| Probability hedge loses | Share of paths where the hedge value is below zero |
+| Hedge effectiveness | 1 - std(strategy cost) / std(strategy A cost) |
+| Year-1 P95 | 95th percentile of the first contract year's cost (the budget question) |
+
+## 4. Physical vs virtual
+
+A physical contract delivers energy at the strike. That energy displaces purchases at the load-zone price, and any surplus is sold at the hub:
+
+physical cost = grid - sum_i MW_i x volume_i x degradation_i x (R_load,i - K_i x G_i) + sum over hours of surplus x (P_load - P_hub)
+
+So physical delivery removes basis on matched energy, but gives some back on surplus hours. A test checks this against the hourly physical PPA formula from step 2.
+
+## 5. Risk attribution
+
+The model re-runs the simulation with only one driver switched on at a time and reports the standard deviation of PV cost:
+
+- **Price:** level, volatility and erosion together.
+- **Volume:** solar and wind output.
+- **Basis:** the SCE minus SP15 spread.
+
+Two deterministic year-1 measures complete the picture:
+
+- **Shape cost** per contract = (load-weighted price - capture price) x contracted MWh.
+- **Basis cost** = sum of (P_load - P_hub) x hedged MWh.
+
+A virtual hedge settles at the hub, so it does **not** reduce basis risk. Basis risk is the same for every virtual strategy.
+
+## 6. Optimizer
+
+The optimizer runs a grid search over solar share (0 to 60%), wind share (0 to 60%) and block swap (0 to 80% of average load), in 5% and 10% steps. Total fixed-price share is capped at 120% of load.
+
+| Objective | Picks |
+|---|---|
+| min_cost | Lowest expected PV cost |
+| min_risk | Lowest CVaR 95 |
+| balanced | Lowest E[cost] + lambda x (CVaR 95 - E[cost]), lambda = 0.5 |
+
+All three objectives must meet the clean-energy constraint of at least 50% annual matching. A second run also requires at least 60% hourly CFE, to show what 24/7 ambitions cost. The search is repeated at **market-value strikes** (the break-even strikes and a fair swap strike). This separates the price of the premium from the risk structure itself.
+
+Strategy D is the balanced pick at the assumed strikes. It is written back to the assumptions register (A38 to A40).
+
+## 7. Sensitivity
+
+The tornado chart moves one input at a time on strategy D's base-case PV cost: strikes, escalation, discount rate, price level and output.
+
+## 8. Limitations
+
+- The drivers are stylized and calibrated by judgment, not fitted to a long price history. Results show how the strategies rank and why, not precise probabilities.
+- There is one load shape, and load growth carries no risk.
+- The physical PPA uses the hub as the project node. A real project's node adds its own basis.
+- Counterparty credit risk, collateral and accounting treatment are out of scope.

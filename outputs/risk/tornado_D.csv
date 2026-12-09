@@ -1,0 +1,9 @@
+input,low_case,high_case,swing
+Wind strike +/- $10/MWh,-80367631.0,80367631.0,160735262.0
+Discount rate +/- 1 pt,57524824.0,-52266123.0,109790947.0
+Swap strike +/- $5/MWh,-48220578.0,48220578.0,96441157.0
+Wind output +/- 10% (P50 to P90),-20901395.0,20901395.0,41802790.0
+Price level +/- 20%,4850375.0,-4850375.0,9700749.0
+Market escalation +/- 1 pt,1835941.0,-2011488.0,3847428.0
+Solar strike +/- $10/MWh,0.0,0.0,0.0
+Solar output +/- 5%,0.0,0.0,0.0
