@@ -54,3 +54,77 @@ Prices, solar and wind all come from the same calendar year. A cloudy week or a 
 - ERA5 weather is coarse; site-specific measurements would change output by several percent.
 - Hub and load zone prices are wholesale prices. Real California customers pay utility tariffs with more parts.
 - Day-ahead prices only. Real-time deviations are out of scope for v1.
+
+---
+
+# Methodology: step 2 (settlement and finance engine)
+
+Run with `python scripts/run_finance.py`. Results land in `outputs/finance/`.
+
+## 1. What the buyer does each hour
+
+The data center buys **all** of its energy from the market at the SCE load zone price. Its contracts are **financial** and settle at the SP15 hub. This is how most corporate virtual PPAs work.
+
+Sign convention: every settlement is the cash the **buyer receives**. Negative means the buyer pays.
+
+| Item | Formula (hour t, contract year y) |
+|---|---|
+| Grid purchases | Load(t) x (P_load(t, y) + adder) |
+| VPPA settlement | (P_ref(t, y) - K(y)) x G(t, y) |
+| Block swap settlement | (P_hub(t, y) - K_swap(y)) x Q |
+| Net cost | Grid - VPPA settlements - swap settlement |
+
+Worked example (unit-tested): load 212 MWh at $24, solar 150 MWh, strike $50, hub $20. Grid $5,088. VPPA (20 - 50) x 150 = -$4,500, so the buyer pays $4,500. Net cost $9,588.
+
+A test also proves the core hedging idea: when generation equals load and the hub price equals the load price, net cost per MWh equals the strike at **any** market price.
+
+## 2. Contract terms modeled
+
+| Term | Options |
+|---|---|
+| Structure | Virtual (default), physical (for comparison), block swap |
+| Volume | Pay-as-produced. Size is set so the project's annual output equals a share of annual consumption: MW = share x annual load / annual MWh per MW |
+| Strike escalator | % per year from contract year 1 |
+| Degradation | Solar output falls 0.5% a year |
+| Negative-price rule | `none`: settle every hour. `floor_zero`: reference price floored at $0. `suspend`: no settlement when the hub price is below $0 |
+
+**Physical PPA** (`physical_ppa_cost`): the buyer pays the strike for delivered energy, buys any shortfall at the load price, and sells any surplus at the project's node price. A test shows that with no basis it costs exactly the same as a VPPA plus grid purchases. The differences in practice are basis, scheduling and accounting.
+
+## 3. From one year to fifteen
+
+- Contract years run 2027 to 2041.
+- Prices: the 2025 hourly shape scaled by escalation, P(t, y) = P_2025(t) x (1 + g)^(calendar year - 2025), with g = 2.5%.
+- Strikes: K(y) = K x (1 + e)^(y - 1).
+- Discounting at the end of each year: DF(y) = 1 / (1 + r)^y, with r = 7.5%.
+- **PV cost** = sum of net cost x DF. **Levelized cost** = PV cost / PV of MWh consumed.
+
+## 4. Break-even strike
+
+The strike at which the PV of a VPPA's settlements is zero, so the contract neither costs nor saves money in the base case:
+
+K* = sum_y DF(y) x sum_t P(t, y) x G(t, y) / sum_y DF(y) x (1 + e)^(y-1) x sum_t G(t, y)
+
+For a flat strike this is the project's PV-weighted capture price. Any strike above it is a **premium** the buyer pays for price certainty, RECs and additionality. A test checks that a contract at the break-even strike leaves PV cost unchanged.
+
+## 5. Price scenarios (preview of step 3)
+
+Step 2 runs two deterministic scenarios on top of the base case: all prices x 0.7 and x 1.5 for the whole term. The gap between them is a first, simple measure of price risk. Step 3 replaces this with Monte Carlo simulation, VaR and CVaR.
+
+## 6. Clean-energy matching
+
+| Metric | Formula |
+|---|---|
+| Annual matching | Sum of contracted clean MWh / sum of load |
+| Hourly CFE | Sum of min(clean MWh, load) per hour / sum of load |
+
+The block swap is a price hedge only and adds no clean MWh.
+
+## 7. Excel model
+
+`outputs/finance/ppa_financial_model.xlsx` has the inputs, every contract, and one sheet per strategy. Hourly settlement is summed in Python. Net cost, discount factors, PV and levelized cost are **live Excel formulas** driven by the discount rate cell on the Inputs sheet. The workbook recalculates to the same results as the Python engine.
+
+## 8. Limitations of step 2
+
+- One price shape for every year. Price shapes will shift as more solar and storage are built, which step 3 handles with capture-price erosion scenarios.
+- Strategy D's mix is provisional. The step 3 optimizer chooses it.
+- Strikes are illustrative. The break-even strikes show how far each one is from the 2025 market value.

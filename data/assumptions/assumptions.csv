@@ -24,7 +24,20 @@ A22,Price spike threshold,100,$/MWh,user-supplied,Model design,,Market analysis,
 A23,Contract term,15,years,user-supplied,Project brief,,Finance (step 2),
 A24,Discount rate,0.075,fraction/yr,illustrative,Corporate WACC range,,Finance (step 2),
 A25,Market price escalation (base),0.025,fraction/yr,illustrative,Model design,,Finance (step 2),Applied to the reference-year shape
-A26,Solar VPPA strike,55,$/MWh,illustrative,Placeholder; sanity-check in step 2,,Contracts (step 2),Not a market quote
-A27,Wind VPPA strike,65,$/MWh,illustrative,Placeholder; sanity-check in step 2,,Contracts (step 2),Not a market quote
+A26,Solar VPPA strike,55,$/MWh,illustrative,Placeholder in the range of published CAISO solar PPA indices,,Contracts,Not a market quote; compare with the break-even strike in outputs/finance
+A27,Wind VPPA strike,65,$/MWh,illustrative,Placeholder in the range of published CAISO wind PPA indices,,Contracts,Not a market quote; compare with the break-even strike in outputs/finance
 A28,Strike escalator,0.00,fraction/yr,illustrative,Model design,,Contracts (step 2),Flat strike is common in US VPPAs
 A29,Non-energy adder (T&D and other charges),0,$/MWh,illustrative,Model design,,Finance (step 2),Same for all strategies so it does not change the ranking
+A30,First contract year (COD),2027,year,illustrative,Model design,,Finance,Contracts and operations start; prices escalate from the 2025 reference year
+A31,Solar output degradation,0.005,fraction/yr,estimated,Typical crystalline PV degradation,,Contracts,
+A32,Wind output degradation,0.0,fraction/yr,illustrative,Model design,,Contracts,
+A33,Negative-price rule (VPPAs),none,rule,user-supplied,Model design,,Contracts,"none, floor_zero or suspend; see methodology"
+A34,Block swap strike,40,$/MWh,illustrative,Near the levelized escalated hub average,,Contracts,Not a market quote
+A35,Strategy B: solar share of annual load,0.60,fraction,user-supplied,Model design,,Strategies,
+A36,Strategy C: solar share,0.35,fraction,user-supplied,Model design,,Strategies,
+A37,Strategy C: wind share,0.35,fraction,user-supplied,Model design,,Strategies,
+A38,Strategy D: solar share,0.25,fraction,user-supplied,Provisional; optimizer sets it in step 3,,Strategies,
+A39,Strategy D: wind share,0.35,fraction,user-supplied,Provisional; optimizer sets it in step 3,,Strategies,
+A40,Strategy D: block swap as share of average load,0.30,fraction,user-supplied,Provisional; optimizer sets it in step 3,,Strategies,Flat MW = share x average load
+A41,Price scenario: low,0.70,multiplier,illustrative,Model design,,Finance,All hourly prices x 0.7 for the whole term
+A42,Price scenario: high,1.50,multiplier,illustrative,Model design,,Finance,All hourly prices x 1.5 for the whole term

@@ -1,0 +1,7 @@
+strategy,technology,structure,size_mw,strike,negative_price_rule
+B,solar,virtual,387.6,55.0,none
+C,solar,virtual,226.1,55.0,none
+C,wind,virtual,259.8,65.0,none
+D,solar,virtual,161.5,55.0,none
+D,wind,virtual,259.8,65.0,none
+D,block swap,financial swap,62.4,40.0,
