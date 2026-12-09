@@ -3,7 +3,7 @@
 Usage: python scripts/run_risk.py   (also re-runs step 2 so its outputs use the optimized D)
 Reads  data/processed/hourly_<year>.csv, data/assumptions/assumptions.csv
 Writes outputs/risk/*.csv, outputs/risk/risk_results.json, risk charts, and sets
-       strategy D's shares (A38-A40) in the assumptions register to the optimizer's
+       strategy D's shares (A38-A40) and D24's (A57-A59, with the hourly CFE floor) in the assumptions register to the optimizer's
        balanced choice, so step 2's cash flows use the optimized mix.
 """
 from __future__ import annotations
@@ -80,6 +80,9 @@ def main() -> None:
         reg.loc[reg["id"] == rid, "value"] = f"{float(best[key]):.2f}"
         reg.loc[reg["id"] == rid, "source"] = "Optimizer: balanced objective with clean-energy target (step 3)"
         reg.loc[reg["id"] == rid, "tag"] = "model output"
+    best24 = picks["assumed"]["balanced_hourly_cfe_floor"]
+    for rid, key in (("A57", "solar_share"), ("A58", "wind_share"), ("A59", "swap_share")):
+        reg.loc[reg["id"] == rid, "value"] = f"{float(best24[key]):.2f}"
     reg.to_csv(ASSUMPTIONS, index=False)
     a = strategies.load_assumptions(ASSUMPTIONS)
     ports = strategies.build(df, a)

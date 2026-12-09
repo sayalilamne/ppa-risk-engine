@@ -140,3 +140,17 @@ def test_shape_cost_positive_for_solar(market_df):
     s = risk.shape_cost(m, VPPA("solar", 100, 40), 1.0)
     assert s["capture_price"] < s["load_weighted_price"]
     assert s["shape_cost_year1"] > 0
+
+
+def test_d24_built_only_when_shares_set(market_df):
+    from ppa_engine import strategies
+    df = market_df.assign(load_mw=100.0, solar_mw_per_mw=0.3, wind_mw_per_mw=0.3)
+    a = {"A26": 55, "A27": 65, "A28": 0, "A31": 0.005, "A32": 0, "A33": "none", "A34": 40,
+         "A35": 0.6, "A36": 0.35, "A37": 0.35, "A38": 0, "A39": 0.5, "A40": 0.6}
+    assert [p.name for p in strategies.build(df, a)] == ["A", "B", "C", "D"]
+    a.update({"A57": 0.3, "A58": 0.4, "A59": 0.5})
+    ports = strategies.build(df, a)
+    assert [p.name for p in ports] == ["A", "B", "C", "D", "D24"]
+    d24 = ports[-1]
+    assert {c.technology for c in d24.vppas} == {"solar", "wind"}
+    assert d24.swap.mw == pytest.approx(50.0)

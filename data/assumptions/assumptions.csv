@@ -55,3 +55,6 @@ A53,Clean-energy target (min annual matching) for optimizer,0.50,fraction,user-s
 A54,Risk aversion lambda (balanced objective),0.50,weight,user-supplied,Model design,,Optimizer,Weight on CVaR minus expected cost
 A55,Max fixed-price share of load,1.20,fraction,user-supplied,Model design,,Optimizer,Solar + wind + swap shares
 A56,Alternative hourly CFE floor (sensitivity),0.60,fraction,user-supplied,Model design,,Optimizer,Optimizer re-run requiring at least this hourly matching
+A57,Strategy D24 (24/7): solar share,0.30,fraction,model output,Optimizer: balanced objective with hourly CFE floor A56 (step 3),,Strategies,
+A58,Strategy D24 (24/7): wind share,0.40,fraction,model output,Optimizer: balanced objective with hourly CFE floor A56 (step 3),,Strategies,
+A59,Strategy D24 (24/7): block swap as share of average load,0.50,fraction,model output,Optimizer: balanced objective with hourly CFE floor A56 (step 3),,Strategies,Flat MW = share x average load

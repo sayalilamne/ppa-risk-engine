@@ -17,14 +17,15 @@ Built as a portfolio project by Sayali Lamne. It follows the [BYOG Energy Mix De
 | 3. Risk engine and optimizer | Monte Carlo, VaR and CVaR, price, volume, shape and basis risk, physical/virtual switch, cost-versus-risk frontier | In review |
 | 4. Interactive dashboard | Seven-page site with Google- and Apple-inspired design and a written recommendation | Planned |
 
-## The four strategies
+## The strategies
 
 | Strategy | Structure |
 |---|---|
 | A. Business as usual | 100% market purchases |
 | B. Fixed-price solar | Market + solar VPPA |
 | C. Diversified | Market + solar VPPA + wind VPPA |
-| D. Risk-optimized | Market + solar + wind VPPAs + fixed-price block swap |
+| D. Risk-optimized | Market + VPPAs + fixed-price block swap, chosen by the optimizer with a 50% annual clean-energy target |
+| D24. Risk-optimized 24/7 | Same optimizer, also requiring at least 60% hourly clean-energy matching (CFE) |
 
 ## Data (all public, reproducible)
 

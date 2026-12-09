@@ -206,6 +206,18 @@ All three objectives must meet the clean-energy constraint of at least 50% annua
 
 Strategy D is the balanced pick at the assumed strikes. It is written back to the assumptions register (A38 to A40).
 
+Strategy **D24** (the 24/7 variant) is the balanced pick that also meets the 60% hourly CFE floor (A56). It is written to A57 to A59 and runs through the same finance, Excel and risk outputs as A to D, so the dashboard can show both clean-energy targets side by side.
+
+| | D (50% annual) | D24 (60% hourly) |
+|---|---|---|
+| Mix (solar / wind / swap) | 0% / 50% / 60% | 30% / 40% / 50% |
+| Expected PV cost | $883M | $1,036M |
+| CVaR 95 | $912M | $1,090M |
+| Hedge effectiveness | 95% | 93% |
+| Annual / hourly matching | 50% / 40% | 70% / 60% |
+
+The 24/7 target costs about $152M more in PV at the assumed strikes. At market-value strikes the same step up costs only about $8M, so most of the gap is the strike premium, not the 24/7 target itself.
+
 ## 7. Sensitivity
 
 The tornado chart moves one input at a time on strategy D's base-case PV cost: strikes, escalation, discount rate, price level and output.

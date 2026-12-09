@@ -1,6 +1,7 @@
 """Step 2 charts: cost vs price-scenario range, unit cost over time, break-even strikes, matching."""
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -9,11 +10,11 @@ import pandas as pd
 
 from .charts import AQUA, BLUE, ORANGE, TEXT, TEXT2, YELLOW, _save
 
-STRAT_COLORS = {"A": TEXT2, "B": YELLOW, "C": AQUA, "D": BLUE}
+STRAT_COLORS = {"A": TEXT2, "B": YELLOW, "C": AQUA, "D": BLUE, "D24": "#7b5cd6"}
 
 
 def cost_range(summary: pd.DataFrame, out: Path) -> Path:
-    fig, ax = plt.subplots(figsize=(8, 4.2))
+    fig, ax = plt.subplots(figsize=(8.5, 4.6))
     x = np.arange(len(summary))
     for i, (k, r) in enumerate(summary.iterrows()):
         c = STRAT_COLORS[k]
@@ -21,8 +22,11 @@ def cost_range(summary: pd.DataFrame, out: Path) -> Path:
         ax.plot([i, i], [lo, hi], color=c, lw=2.5, solid_capstyle="round")
         ax.plot(i, mid, "o", color=c, ms=10, mec="white", mew=2)
         ax.text(i + 0.12, mid, f"${mid:,.0f}M", va="center", color=TEXT, fontsize=9)
-        ax.text(i + 0.12, hi, f"range ${hi - lo:,.0f}M", va="bottom", color=TEXT2, fontsize=8)
-    ax.set_xticks(x, [f"{k}\n{r['label'].split(':')[0]}" for k, r in summary.iterrows()])
+        ax.annotate(f"range ${abs(hi - lo):,.0f}M", (i, max(lo, mid, hi)), xytext=(0, 9),
+                    textcoords="offset points", ha="center", va="bottom", color=TEXT2, fontsize=8)
+    ax.set_xticks(x, [f"{k}\n" + "\n".join(textwrap.wrap(r["label"].split(":")[0], 14))
+                      for k, r in summary.iterrows()])
+    ax.margins(y=0.12)
     ax.set_ylabel("15-year PV of net cost ($M)")
     ax.set_xlim(-0.5, len(summary) - 0.2)
     ax.set_title("Hedging trades a higher base cost for a narrower range\n"
@@ -37,7 +41,6 @@ def unit_cost_path(flows: dict[str, pd.DataFrame], out: Path) -> Path:
         ax.text(cf["calendar_year"].iloc[-1] + 0.2, cf["unit_cost"].iloc[-1], k, va="center", color=TEXT)
     ax.set_ylabel("Net cost ($/MWh consumed)")
     ax.set_title("Base-case unit cost by year: fixed strikes stay flat while market prices escalate")
-    ax.legend(ncol=4, loc="upper left")
     return _save(fig, out, "unit_cost_by_year.png")
 
 

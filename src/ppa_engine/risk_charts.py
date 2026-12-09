@@ -9,7 +9,7 @@ import pandas as pd
 
 from .charts import AQUA, BLUE, ORANGE, TEXT, TEXT2, YELLOW, _save
 
-SC = {"A": TEXT2, "B": YELLOW, "C": AQUA, "D": BLUE}
+SC = {"A": TEXT2, "B": YELLOW, "C": AQUA, "D": BLUE, "D24": "#7b5cd6"}
 GREY = "#c8c8c8"
 
 
