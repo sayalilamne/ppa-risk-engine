@@ -1,0 +1,7 @@
+technology,strike,negative_price_rule,break_even_strike
+solar,55.0,none,15.95
+solar,55.0,floor_zero,19.85
+solar,55.0,suspend,28.04
+wind,65.0,none,38.99
+wind,65.0,floor_zero,40.56
+wind,65.0,suspend,45.63
