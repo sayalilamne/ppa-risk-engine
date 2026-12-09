@@ -1,0 +1,7 @@
+strategy,technology,load_weighted_price,capture_price,shape_cost_per_mwh,shape_cost_year1
+B,solar,33.54,13.82,19.72,21544249.49
+C,solar,33.54,13.82,19.72,12567478.87
+C,wind,33.54,33.71,-0.17,-107471.35
+D,wind,33.54,33.71,-0.17,-153530.49
+D24,solar,33.54,13.82,19.72,10772124.74
+D24,wind,33.54,33.71,-0.17,-122824.39

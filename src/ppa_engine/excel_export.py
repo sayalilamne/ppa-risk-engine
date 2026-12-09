@@ -144,3 +144,54 @@ def write(path: Path, a: dict, f, portfolios, flows: dict[str, pd.DataFrame], be
         s.cell(row=i, column=6, value=f"={ref}!H{t}").number_format = MONEY
     _widths(s, [10, 60, 18, 20, 18, 20])
     wb.save(path)
+
+
+def add_risk_sheet(path: Path, metrics: pd.DataFrame, phys: pd.DataFrame, attr: pd.DataFrame, picks: dict) -> None:
+    """Add (or replace) a 'Risk' sheet with Monte Carlo results. Values, not formulas:
+    the simulation runs in Python."""
+    from openpyxl import load_workbook
+    if not path.exists():
+        return
+    wb = load_workbook(path)
+    if "Risk" in wb.sheetnames:
+        del wb["Risk"]
+    ws = wb.create_sheet("Risk", 1)
+    ws["A1"] = "Monte Carlo risk results (15-year PV of net cost, $)"
+    ws["A1"].font = Font(bold=True, size=13)
+    cols = ["expected", "std", "p05", "p50", "var95", "cvar95", "hedge_value_mean",
+            "prob_hedge_loses", "hedge_effectiveness", "year1_p95"]
+    _header(ws, 3, ["Strategy"] + cols)
+    for i, (k, row) in enumerate(metrics[cols].iterrows(), 4):
+        ws.cell(row=i, column=1, value=k)
+        for j, c in enumerate(cols, 2):
+            cell = ws.cell(row=i, column=j, value=float(row[c]))
+            cell.number_format = "0%" if c in ("prob_hedge_loses", "hedge_effectiveness") else MONEY
+    r = 5 + len(metrics)
+    ws.cell(row=r, column=1, value="Physical vs virtual").font = Font(bold=True)
+    _header(ws, r + 1, ["Strategy"] + list(phys.columns))
+    for i, (k, row) in enumerate(phys.iterrows(), r + 2):
+        ws.cell(row=i, column=1, value=k)
+        for j, v in enumerate(row.values, 2):
+            ws.cell(row=i, column=j, value=float(v)).number_format = MONEY
+    r = r + 3 + len(phys)
+    ws.cell(row=r, column=1, value="Risk attribution: std dev of PV cost when only one driver varies").font = Font(bold=True)
+    _header(ws, r + 1, ["Strategy"] + list(attr.columns))
+    for i, (k, row) in enumerate(attr.iterrows(), r + 2):
+        ws.cell(row=i, column=1, value=k)
+        for j, v in enumerate(row.values, 2):
+            ws.cell(row=i, column=j, value=float(v)).number_format = MONEY
+    r = r + 3 + len(attr)
+    ws.cell(row=r, column=1, value="Optimizer picks").font = Font(bold=True)
+    keys = ["solar_share", "wind_share", "swap_share", "expected", "cvar95", "annual_matching", "hourly_cfe"]
+    _header(ws, r + 1, ["Strikes", "Objective"] + keys)
+    i = r + 2
+    for strikes, objs in picks.items():
+        for obj, row in objs.items():
+            ws.cell(row=i, column=1, value=strikes)
+            ws.cell(row=i, column=2, value=obj)
+            for j, k in enumerate(keys, 3):
+                c = ws.cell(row=i, column=j, value=float(row[k]))
+                c.number_format = MONEY if k in ("expected", "cvar95") else "0%"
+            i += 1
+    _widths(ws, [16, 26] + [16] * 10)
+    wb.save(path)
