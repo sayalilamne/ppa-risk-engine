@@ -1,4 +1,4 @@
-// Plotly helpers styled from the CSS design tokens, so light and dark mode share one code path.
+// Plotly helpers styled from the CSS design tokens (editorial style: hairline grid, Inter labels, no chart junk).
 // Every chart card can flip to a table view of the same numbers (accessibility).
 
 const Charts = (() => {
@@ -24,9 +24,10 @@ const Charts = (() => {
       font: { family: t.font, color: t.text, size: 12 },
       paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
       margin: { l: 56, r: 16, t: 8, b: 44 },
+      title: { font: { family: t.font } },
       xaxis: { ...axis }, yaxis: { ...axis },
       legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { color: t.text2, size: 12 }, bgcolor: "rgba(0,0,0,0)" },
-      hoverlabel: { bgcolor: t.surface, bordercolor: t.grid, font: { color: t.text, family: t.font, size: 12 } },
+      hoverlabel: { bgcolor: "#111", bordercolor: "#111", font: { color: "#fff", family: t.font, size: 12 } },
       bargap: 0.35, transition: { duration: 250, easing: "cubic-in-out" },
     };
     return deepMerge(base, extra);
@@ -82,12 +83,11 @@ const Charts = (() => {
     return v.toLocaleString(undefined, { maximumFractionDigits: 3 });
   }
 
-  // Sequential blue ramp and a blue-gray-red diverging ramp (validated reference palette).
-  const SEQ = [[0, "#cce3fd"], [0.25, "#84b9f3"], [0.5, "#338ced"], [0.75, "#1b64be"], [1, "#0e3d7e"]];
-  function diverging(zmin, zmax, dark) {
-    const mid = dark ? "#383838" : "#efefef";
+  // Sequential violet ramp (one hue, light to dark) and a violet-gray-terracotta diverging ramp centred on $0.
+  const SEQ = [[0, "#f3eff9"], [0.25, "#cfc2e6"], [0.5, "#9a80c8"], [0.75, "#67509a"], [1, "#3a2766"]];
+  function diverging(zmin, zmax) {
     const z0 = Math.max(0, Math.min(1, -zmin / (zmax - zmin)));
-    return [[0, "#1b64be"], [z0 * 0.5, "#84b9f3"], [z0, mid], [z0 + (1 - z0) * 0.5, "#f4a3a3"], [1, "#c62828"]];
+    return [[0, "#4b3483"], [z0 * 0.5, "#a996d0"], [z0, "#efedea"], [z0 + (1 - z0) * 0.5, "#eaa18f"], [1, "#a5361f"]];
   }
 
   return { tokens, layout, plot, SEQ, diverging, renderTable };

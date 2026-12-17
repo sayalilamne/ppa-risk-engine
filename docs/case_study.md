@@ -54,7 +54,7 @@ From the sensitivity analysis on D (one input at a time, 15-year PV):
 | Wind strike | ±$10/MWh = ±$80M | The biggest lever. Bid against the $39 break-even plus a realistic premium; run a competitive RFP. |
 | Swap strike | ±$5/MWh = ±$48M | Get quotes from several counterparties; compare with the forward curve. |
 | Discount rate | ±1 point = about $55M | Not negotiable, but state it in the board paper. |
-| Wind output | ±10% (P50 to P90) = ±$21M | Ask for a P90 production guarantee or settle a shaped block instead of pay-as-produced. |
+| Wind output | ±10% for all 15 years (a P90-like stress) = ±$21M | Ask for a P90 production guarantee or settle a shaped block instead of pay-as-produced. |
 | Negative-price clause | For solar, "suspend" lifts the break-even strike from $16 to $28/MWh | Ask for suspension or a $0 floor on any solar contract. |
 | Delivery | Physical delivery saves $17M (D) to $26M (D24) by removing basis on matched hours | Ask for physical delivery to the SCE load zone, or a hub-to-load basis swap. |
 

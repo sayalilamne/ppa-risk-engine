@@ -13,7 +13,7 @@ const S = {
   presetKey: "",
   target: "D",
   month: 7,
-  page: "summary",
+  page: "instructions",
   dirty: new Set(),
 };
 
@@ -28,7 +28,7 @@ const mw = (v) => `${Math.round(v).toLocaleString()} MW`;
 
 const SLIDERS = {
   solar_share: { label: "Solar VPPA", min: 0, max: 1, step: 0.05, fmt: (v) => pct(v), hint: "Share of annual consumption matched by solar output",
-    tip: "Size in MW = share × annual load ÷ MWh per MW of solar (2,880 MWh/MW-ac a year). Pay-as-produced: the buyer settles every MWh the project makes." },
+    tip: "Size in MW = share × annual load ÷ MWh per MW of solar (about 2,820 MWh per MW-ac a year, a 32% AC capacity factor for a single-axis tracker). Pay-as-produced: the buyer settles every MWh the project makes." },
   wind_share: { label: "Wind VPPA", min: 0, max: 1, step: 0.05, fmt: (v) => pct(v), hint: "Share of annual consumption matched by wind output",
     tip: "Wind at a 28% net capacity factor produces more at night and in spring, so it matches a flat data center load better than solar." },
   swap_share: { label: "Fixed-price block swap", min: 0, max: 1, step: 0.05, fmt: (v) => pct(v), hint: "Flat MW every hour, as a share of average load",
@@ -172,12 +172,11 @@ function recompute() {
 // ------------------------------------------------------------------ routing and UI
 function bindUI() {
   window.addEventListener("hashchange", route);
-  $("#theme-btn").addEventListener("click", () => {
-    const dark = document.documentElement.dataset.theme !== "dark";
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    localStorage.setItem("theme", dark ? "dark" : "light");
-    renderAll();
+  document.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-go]");
+    if (g) location.hash = `#${g.dataset.go}`;
   });
+  window.addEventListener("resize", () => drawSteps(false));
   $$("#target-seg button").forEach((b) => b.addEventListener("click", () => {
     S.target = b.dataset.target;
     $$("#target-seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -200,17 +199,104 @@ function bindUI() {
   $("#assump-search").addEventListener("input", renderAssumptions);
 }
 
+// Sections in reading order: full label on wide screens, short on medium, tiny on phones.
+const STOPS = [
+  { id: "instructions", label: "Instructions (How to use)", short: "How to use", tiny: "How to" },
+  { id: "summary", label: "Executive summary", short: "Summary", tiny: "Summary" },
+  { id: "market", label: "Market intelligence", short: "Market", tiny: "Market" },
+  { id: "contracts", label: "PPA contract builder", short: "Contracts", tiny: "PPAs" },
+  { id: "portfolio", label: "Portfolio simulator", short: "Portfolio", tiny: "Mix" },
+  { id: "risk", label: "Risk analysis", short: "Risk", tiny: "Risk" },
+  { id: "hourly", label: "Hourly energy", short: "Hourly", tiny: "Hourly" },
+  { id: "method", label: "Methodology & sources", short: "Method", tiny: "Method" },
+];
+
 function route() {
-  const page = (location.hash || "#summary").slice(1);
-  S.page = $(`#page-${page}`) ? page : "summary";
+  const page = (location.hash || "#instructions").slice(1);
+  S.page = $(`#page-${page}`) ? page : "instructions";
+  document.body.classList.toggle("full", S.page !== "instructions");
+  $("#lift").inert = S.page !== "instructions";
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === `page-${S.page}`));
-  $$("nav.rail a").forEach((a) => (a.dataset.page === S.page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  drawSteps();
+  pageNav();
   renderPage(S.page);
   window.scrollTo({ top: 0 });
 }
 
+// ------------------------------------------------------------------ section line
+// A thin rule with one dot per section; a half circle lifts over the current one
+// and glides to whichever section is hovered or opened.
+const DOT = 9.5, ARC = 16, LY = 22, EASE = 4;
+const steps = { x: null, w: 0, over: null, raf: 0 };
+const linePath = (x, h, w) => {
+  const r = ARC, y = LY - EASE * (h / r);
+  return `M0,${LY}L${Math.max(0, x - r - EASE)},${LY}Q${x - r},${LY} ${x - r},${y}A${r},${h} 0 0 1 ${x + r},${y}Q${x + r},${LY} ${Math.min(w, x + r + EASE)},${LY}L${w},${LY}`;
+};
+
+function drawSteps() {
+  const box = $("#steps-in");
+  const w = box.clientWidth;
+  if (!w) return;
+  const n = STOPS.length;
+  const at = (i) => (w * (i + 0.5)) / n;
+  if (w !== steps.w) {
+    steps.w = w;
+    const narrow = w < 760;
+    $("#steps").classList.toggle("narrow", narrow);
+    const x0 = at(Math.max(0, STOPS.findIndex((s) => s.id === S.page)));
+    box.innerHTML = `<svg width="${w}" height="${LY + DOT + 3}" aria-hidden="true"><path class="rule" pathLength="1" d="${linePath(x0, ARC, w)}"></path>`
+      + STOPS.slice(1).map((_, i) => `<path d="M${(at(i) + at(i + 1)) / 2 - 3},${LY - 5}l5,5l-5,5"></path>`).join("")
+      + STOPS.map((_, i) => `<circle cx="${at(i)}" cy="${LY}" r="${narrow ? 7.5 : DOT}"></circle>`).join("")
+      + "</svg>"
+      + STOPS.map((s, i) => `<button style="left:${at(i)}px" data-i="${i}" aria-label="${s.label}">${w / n < 70 ? s.tiny : w / n < 168 ? s.short : s.label}</button>`).join("");
+    $$("button", box).forEach((b) => {
+      const i = +b.dataset.i;
+      b.addEventListener("click", () => { steps.over = null; location.hash = `#${STOPS[i].id}`; });
+      b.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") { steps.over = i; glide(); } });
+      b.addEventListener("focus", (e) => { if (e.target.matches(":focus-visible")) { steps.over = i; glide(); } });
+      b.addEventListener("blur", () => { steps.over = null; glide(); });
+    });
+    box.onpointerleave = () => { steps.over = null; glide(); };
+    steps.x = x0;
+  }
+  const cur = STOPS.findIndex((s) => s.id === S.page);
+  $$("button", box).forEach((b, i) => (i === cur ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  glide();
+}
+
+function glide() {
+  const box = $("#steps-in"), w = steps.w, n = STOPS.length;
+  const path = $("path.rule", box);
+  if (!path) return;
+  const cur = STOPS.findIndex((s) => s.id === S.page);
+  const target = steps.over ?? cur;
+  $$("circle", box).forEach((c, i) => c.classList.toggle("on", i === cur || i === steps.over));
+  const to = (w * (target + 0.5)) / n;
+  const from = steps.x ?? to;
+  const put = (x, h) => { steps.x = x; path.setAttribute("d", linePath(x, h, w)); };
+  cancelAnimationFrame(steps.raf);
+  if (Math.abs(to - from) < 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return put(to, ARC);
+  const t0 = performance.now(), ms = Math.min(620, 340 + Math.abs(to - from) * 0.35);
+  const tick = (now) => {
+    const t = Math.max(0, Math.min(1, (now - t0) / ms));
+    const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    put(from + (to - from) * e, ARC * (1 - 0.6 * Math.sin(Math.PI * e)));
+    if (t < 1) steps.raf = requestAnimationFrame(tick);
+  };
+  steps.raf = requestAnimationFrame(tick);
+}
+
+function pageNav() {
+  const i = STOPS.findIndex((s) => s.id === S.page);
+  const prev = STOPS[i - 1], next = STOPS[i + 1];
+  const nav = $("#page-nav");
+  if (S.page === "instructions") { nav.innerHTML = ""; return; }
+  nav.innerHTML = (prev ? `<button class="btn" data-go="${prev.id}" aria-label="Back to ${prev.label}"><span aria-hidden="true">←</span> ${prev.short}</button>` : "<span></span>")
+    + (next ? `<button class="btn primary" data-go="${next.id}" aria-label="Next: ${next.label}">${next.label} <span aria-hidden="true">→</span></button>` : "");
+}
+
 const RENDER = {
-  summary: () => renderSummary(), market: () => renderMarket(), contracts: () => renderContracts(),
+  instructions: () => {}, summary: () => renderSummary(), market: () => renderMarket(), contracts: () => renderContracts(),
   portfolio: () => renderPortfolio(), risk: () => renderRisk(), hourly: () => renderHourly(), method: () => renderMethod(),
 };
 
@@ -281,6 +367,7 @@ function renderSummary() {
       <li>Price risk falls by ${pct(r.risk.hedge_effectiveness)} (standard deviation of 15-year cost vs strategy A).</li>
       <li>Clean energy: ${pct(r.matching.annual_matching)} annual and ${pct(r.matching.hourly_cfe)} hourly matching.</li>
       <li>Most of the premium is the assumed strike price, not the hedge: at market-value strikes this structure costs about ${M(mvPick.expected - mvA.expected)} more than strategy A.</li>
+      ${r.matching.fixed_price_share > 1.001 ? `<li>Fixed-price volume is ${pct(r.matching.fixed_price_share)} of annual load. The flat swap covers calm hours, so in windy hours the position is over-hedged and the excess settles financially at the hub. The optimizer accepts that because wind output and prices tend to move in opposite directions.</li>` : ""}
       ${k === "D" ? `<li>A 24/7 target (D24) adds solar and costs ${M(d24.risk.expected - d.risk.expected)} more in expected PV.</li>` : `<li>Versus D (50% annual), the 24/7 target costs ${M(r.risk.expected - d.risk.expected)} more and lifts hourly matching from ${pct(d.matching.hourly_cfe)} to ${pct(r.matching.hourly_cfe)}.</li>`}
     </ul>${termsNote}`;
 
@@ -325,7 +412,7 @@ function frontierChart() {
   }
   Charts.plot("ch-frontier", traces, {
     xaxis: { title: { text: "Expected 15-year PV cost ($M)" }, tickprefix: "$" },
-    yaxis: { title: { text: "CVaR 95 ($M)" }, tickprefix: "$" }, margin: { t: 44 },
+    yaxis: { title: { text: "CVaR 95 ($M)" }, tickprefix: "$" }, margin: { t: 60 },
     annotations: isDefaultTerms() ? [] : [{ text: "Shown at base-case contract terms", xref: "paper", yref: "paper", x: 1, y: 0, xanchor: "right", yanchor: "bottom", showarrow: false, font: { color: t.text2, size: 11 } }],
   }, {
     columns: ["Strategy", "Expected PV $M", "CVaR 95 $M"],
@@ -360,14 +447,14 @@ function risksAndAsks() {
     S.inputs.wind_strike > be.wind + 1
       ? `<li><b>Strike premium.</b> The assumed wind strike (${usd(S.inputs.wind_strike)}) is ${usd(S.inputs.wind_strike - be.wind, 0)}/MWh above its break-even of ${usd(be.wind, 1)}/MWh. Real offers must be benchmarked before signing.</li>`
       : `<li><b>Strike realism.</b> The wind strike (${usd(S.inputs.wind_strike)}) is at or below its break-even of ${usd(be.wind, 1)}/MWh. Developers rarely accept that; check it against their minimum strike.</li>`,
-    `<li><b>Wind volume.</b> A P90 wind year (10% less output) moves D's 15-year cost by about ${M(swing("Wind output") / 2)}; calm years also tend to have higher prices.</li>`,
+    `<li><b>Wind volume.</b> If wind output runs 10% below P50 for all 15 years, D's 15-year cost moves by about ${M(swing("Wind output") / 2)}. In the simulations calm years also tend to have higher prices (correlation −0.3), which the fixed-price swap absorbs.</li>`,
     `<li><b>Basis.</b> VPPAs settle at SP15 but the site pays SCE prices, on average $${S.dash.market.basis.mean_basis.toFixed(2)}/MWh higher. Virtual contracts leave that spread unhedged.</li>`,
     `<li><b>Not modeled:</b> counterparty credit, collateral, project delays, and changes to CAISO market rules.</li>`,
   ].join("");
   $("#contract-asks").innerHTML = [
     `<li><b>Wind strike.</b> Each ±$10/MWh is worth ${M(swing("Wind strike") / 2)} in 15-year PV. The single biggest lever.</li>`,
     `<li><b>Swap strike.</b> Each ±$5/MWh moves cost by ${M(swing("Swap strike") / 2)}. Shop it across several counterparties.</li>`,
-    `<li><b>Negative-price clause.</b> For solar, suspending settlement in negative hours raises the break-even strike from $${S.dash.results.D.break_even.solar.toFixed(0)} to about $28/MWh in the buyer's favour. Ask for "suspend" or a $0 floor.</li>`,
+    `<li><b>Negative-price clause.</b> For solar, suspending settlement in negative hours raises the break-even strike from $${S.dash.results.D.break_even.solar.toFixed(0)} to about $28/MWh in the buyer's favor. Ask for "suspend" or a $0 floor.</li>`,
     `<li><b>Physical delivery or a hub-to-load basis swap.</b> Physical delivery cuts strategy ${phys.strategy}'s expected cost by ${M(phys.virtual_expected - phys.physical_expected)} by removing basis on matched hours.</li>`,
     `<li><b>Volume terms.</b> Pay-as-produced puts output risk on the buyer. Ask for a P90 production guarantee or a shaped block.</li>`,
   ].join("");
@@ -384,11 +471,10 @@ function renderMarket() {
     tile("Load-zone basis", `+${usd(m.basis.mean_basis, 2)}/MWh`, `SCE above SP15 in ${pct(m.basis.share_hours_load_above_hub)} of hours`, "Basis = SCE load-zone price − SP15 hub price, mostly congestion and losses."),
   ].join("");
 
-  const dark = document.documentElement.dataset.theme === "dark";
   const z = m.heat_hub, flat = z.flat(), zmin = Math.min(...flat), zmax = Math.max(...flat);
   const hours = [...Array(24).keys()];
   Charts.plot("ch-heat", [{
-    type: "heatmap", z, x: hours, y: MONTHS, colorscale: Charts.diverging(zmin, zmax, dark), zmin, zmax, xgap: 2, ygap: 2,
+    type: "heatmap", z, x: hours, y: MONTHS, colorscale: Charts.diverging(zmin, zmax), zmin, zmax, xgap: 2, ygap: 2,
     colorbar: { title: { text: "$/MWh", side: "right" }, thickness: 10, outlinewidth: 0, tickfont: { color: t.text2 } },
     hovertemplate: "%{y}, %{x}:00<br>$%{z:.1f}/MWh<extra></extra>",
   }], { xaxis: { title: { text: "Hour of day (local)" }, dtick: 2, showgrid: false }, yaxis: { autorange: "reversed", showgrid: false } },
@@ -400,8 +486,8 @@ function renderMarket() {
     { type: "scatter", mode: "lines+markers", name: "Solar capture", x: MONTHS, y: m.monthly_capture.solar, line: { color: t.s.B, width: 2 }, marker: { size: 6 } },
   ], { yaxis: { title: { text: "$/MWh" }, tickprefix: "$" }, hovermode: "x unified", margin: { t: 36 } });
 
-  Charts.plot("ch-duration", [{ type: "scatter", mode: "lines", name: "SP15 price", x: m.duration.pct, y: m.duration.price, line: { color: t.s.D, width: 2 },
-    fill: "tozeroy", fillcolor: "rgba(37,125,224,0.10)", hovertemplate: "%{x:.0f}% of hours above $%{y:.1f}/MWh<extra></extra>" }],
+  Charts.plot("ch-duration", [{ type: "scatter", mode: "lines", name: "SP15 price", x: m.duration.pct, y: m.duration.price, line: { color: "#67509a", width: 2 },
+    fill: "tozeroy", fillcolor: "rgba(154,128,200,0.14)", hovertemplate: "%{x:.0f}% of hours above $%{y:.1f}/MWh<extra></extra>" }],
   { xaxis: { title: { text: "% of hours" }, ticksuffix: "%" }, yaxis: { title: { text: "$/MWh" }, tickprefix: "$" }, showlegend: false });
 
   Charts.plot("ch-neg", [{ type: "bar", name: "Negative hours", x: MONTHS, y: m.monthly_neg_hours, marker: { color: t.s.D },
@@ -447,7 +533,7 @@ function renderContracts() {
   Charts.plot("ch-week", [
     { type: "scatter", mode: "lines", name: "SP15 hub price", x: w.t, y: w.hub, line: { color: t.s.A, width: 2 }, yaxis: "y", hovertemplate: "$%{y:.1f}/MWh<extra>Hub</extra>" },
     { type: "scatter", mode: "lines", name: "Solar strike", x: [w.t[0], w.t[w.t.length - 1]], y: [K, K], line: { color: t.s.D, width: 2, dash: "dot" }, yaxis: "y", hoverinfo: "skip" },
-    { type: "bar", name: "Buyer receives ($k, 100 MW)", x: w.t, y: settle.map((v) => (v > 0 ? v : 0)), marker: { color: t.s.C }, yaxis: "y2", hovertemplate: "%{y:.1f} $k<extra>Buyer receives</extra>" },
+    { type: "bar", name: "Buyer receives ($k, 100 MW)", x: w.t, y: settle.map((v) => (v > 0 ? v : 0)), marker: { color: t.s.D }, yaxis: "y2", hovertemplate: "%{y:.1f} $k<extra>Buyer receives</extra>" },
     { type: "bar", name: "Buyer pays", x: w.t, y: settle.map((v) => (v < 0 ? v : 0)), marker: { color: t.s.Custom }, yaxis: "y2", hovertemplate: "%{y:.1f} $k<extra>Buyer pays</extra>" },
   ], {
     grid: { rows: 2, columns: 1, roworder: "top to bottom" },
@@ -492,9 +578,10 @@ function renderPortfolio() {
   Charts.plot("ch-unit", unitTr, { yaxis: { title: { text: "$/MWh consumed" }, tickprefix: "$" }, hovermode: "x unified", margin: { t: 50 } });
 
   const cats = [...STRATS.map(stratName), "Your portfolio"];
-  const fixed = [...STRATS.map((k) => Math.min(1, S.presetRes[k].matching.fixed_price_share)), Math.min(1, r.matching.fixed_price_share)];
+  const fixedRaw = [...STRATS.map((k) => S.presetRes[k].matching.fixed_price_share), r.matching.fixed_price_share];
+  const fixed = fixedRaw.map((v) => Math.min(1, v));
   Charts.plot("ch-fixed", [
-    { type: "bar", orientation: "h", name: "Fixed price", y: cats, x: fixed.map((v) => v * 100), marker: { color: t.s.D }, text: fixed.map((v) => pct(v)), textposition: "inside", insidetextanchor: "start", textfont: { color: "#fff" }, hovertemplate: "%{y}: %{x:.0f}% fixed<extra></extra>" },
+    { type: "bar", orientation: "h", name: "Fixed price", y: cats, x: fixed.map((v) => v * 100), marker: { color: t.s.D }, text: fixedRaw.map((v) => (v > 1.001 ? `${pct(v)} (over-hedged)` : pct(v))), textposition: "inside", insidetextanchor: "start", textfont: { color: "#fff", size: 11 }, hovertemplate: "%{y}: %{x:.0f}% fixed<extra></extra>" },
     { type: "bar", orientation: "h", name: "Floating (market)", y: cats, x: fixed.map((v) => (1 - v) * 100), marker: { color: t.s.A }, hovertemplate: "%{y}: %{x:.0f}% floating<extra></extra>" },
   ], { barmode: "stack", xaxis: { ticksuffix: "%", range: [0, 100] }, yaxis: { autorange: "reversed", showgrid: false }, margin: { l: 150, t: 44 }, bargap: 0.3 },
   { columns: ["Strategy", "Fixed %", "Floating %"], rows: cats.map((c, i) => [c, fixed[i] * 100, (1 - fixed[i]) * 100]) });
@@ -508,7 +595,7 @@ function renderPortfolio() {
     measure: [...shown.map(() => "relative"), "total"], textposition: "outside", cliponaxis: false,
     text: [...shown.map((x) => `${x[1] >= 0 ? "+" : "−"}$${Math.abs(x[1] / 1e6).toFixed(0)}M`), `$${(c.net[0] / 1e6).toFixed(0)}M`],
     textfont: { color: t.text2 }, connector: { line: { color: t.base, width: 1 } },
-    increasing: { marker: { color: t.s.A } }, decreasing: { marker: { color: t.s.C } }, totals: { marker: { color: t.s.D } },
+    increasing: { marker: { color: t.s.A } }, decreasing: { marker: { color: t.s.D } }, totals: { marker: { color: t.text } },
     hovertemplate: "%{x}: %{y:,.1f} $M<extra></extra>",
   }], { yaxis: { title: { text: "$M, year 1" }, tickprefix: "$" }, showlegend: false, margin: { t: 24 } },
   { columns: ["Item", "Year-1 $M (cost +)"], rows: [...shown.map((x) => [x[0], x[1] / 1e6]), ["Net cost", c.net[0] / 1e6]] });
@@ -559,14 +646,14 @@ function renderRisk() {
     { columns: ["Year", "A p5", "A median", "A p95", "Yours p5", "Yours median", "Yours p95"], rows: yrs.map((y, i) => [String(y), a.risk.annual_p05[i] / 1e6, a.risk.annual_p50[i] / 1e6, a.risk.annual_p95[i] / 1e6, r.risk.annual_p05[i] / 1e6, r.risk.annual_p50[i] / 1e6, r.risk.annual_p95[i] / 1e6]) });
 
   const at = S.dash.attribution_std;
-  const drivers = [["price", "Price", t.s.D], ["volume", "Volume", t.s.Custom], ["basis", "Basis", t.s.C]];
+  const drivers = [["price", "Price", t.s.D24], ["volume", "Volume", t.s.B], ["basis", "Basis", t.s.C]];
   Charts.plot("ch-attr", drivers.map(([k, name, col]) => ({ type: "bar", name, x: at.map((x) => x.strategy), y: at.map((x) => x[k] / 1e6), marker: { color: col }, hovertemplate: `%{x} ${name}: $%{y:.1f}M<extra></extra>` })),
     { barmode: "group", bargap: 0.3, bargroupgap: 0.08, yaxis: { title: { text: "Std dev, $M" }, tickprefix: "$" }, margin: { t: 36 } },
     { columns: ["Strategy", "Price $M", "Volume $M", "Basis $M"], rows: at.map((x) => [x.strategy, x.price / 1e6, x.volume / 1e6, x.basis / 1e6]) });
 
   const tor = S.dash.tornado_D.filter((x) => x.swing > 1).slice().reverse();
   Charts.plot("ch-tornado", [
-    { type: "bar", orientation: "h", name: "Input lower", y: tor.map((x) => x.input), x: tor.map((x) => x.low_case / 1e6), marker: { color: t.s.C }, hovertemplate: "%{y}, lower: %{x:+.0f} $M<extra></extra>" },
+    { type: "bar", orientation: "h", name: "Input lower", y: tor.map((x) => x.input), x: tor.map((x) => x.low_case / 1e6), marker: { color: t.s.D }, hovertemplate: "%{y}, lower: %{x:+.0f} $M<extra></extra>" },
     { type: "bar", orientation: "h", name: "Input higher", y: tor.map((x) => x.input), x: tor.map((x) => x.high_case / 1e6), marker: { color: t.s.Custom }, hovertemplate: "%{y}, higher: %{x:+.0f} $M<extra></extra>" },
   ], { barmode: "overlay", xaxis: { title: { text: "Change in PV cost ($M)" }, zeroline: true }, yaxis: { showgrid: false }, margin: { l: 210, t: 36 }, bargap: 0.35 },
   { columns: ["Input", "Lower $M", "Higher $M", "Swing $M"], rows: tor.slice().reverse().map((x) => [x.input, x.low_case / 1e6, x.high_case / 1e6, x.swing / 1e6]) });
@@ -574,7 +661,7 @@ function renderRisk() {
   const pv = S.dash.physical_vs_virtual;
   const xcat = [pv.flatMap((x) => [x.strategy, x.strategy]), pv.flatMap(() => ["Expected", "CVaR 95"])];
   Charts.plot("ch-phys", [
-    { type: "bar", name: "Virtual", x: xcat, y: pv.flatMap((x) => [x.virtual_expected / 1e6, x.virtual_cvar95 / 1e6]), marker: { color: t.s.D }, hovertemplate: "Virtual %{x}: $%{y:,.0f}M<extra></extra>" },
+    { type: "bar", name: "Virtual", x: xcat, y: pv.flatMap((x) => [x.virtual_expected / 1e6, x.virtual_cvar95 / 1e6]), marker: { color: t.s.D24 }, hovertemplate: "Virtual %{x}: $%{y:,.0f}M<extra></extra>" },
     { type: "bar", name: "Physical", x: xcat, y: pv.flatMap((x) => [x.physical_expected / 1e6, x.physical_cvar95 / 1e6]), marker: { color: t.s.C }, hovertemplate: "Physical %{x}: $%{y:,.0f}M<extra></extra>" },
   ], { barmode: "group", bargap: 0.3, yaxis: { title: { text: "15-year PV ($M)" }, tickprefix: "$" }, margin: { t: 36 } },
   { columns: ["Strategy", "Virtual expected", "Physical expected", "Virtual CVaR 95", "Physical CVaR 95"], rows: pv.map((x) => [x.strategy, x.virtual_expected / 1e6, x.physical_expected / 1e6, x.virtual_cvar95 / 1e6, x.physical_cvar95 / 1e6]) });
@@ -593,7 +680,7 @@ function renderHourly() {
     tile("Annual matching", pct(mt.annual_matching), "Clean MWh ÷ consumption", "Contracted solar and wind output over the year ÷ annual consumption."),
     tile("Hourly (24/7) matching", pct(mt.hourly_cfe), `${pct(Math.max(0, mt.annual_matching - mt.hourly_cfe))} lost to timing`, "Σ min(clean MWh, load) each hour ÷ consumption."),
     tile("Surplus clean energy", pct(mt.surplus_share), "Generated above load in its hour", "Clean MWh produced in hours when it exceeds the load. Counts for annual but not hourly matching."),
-    tile("Grid energy share", pct(1 - mt.hourly_cfe), "Hours not covered by contracted clean MWh", "1 − hourly matching. Block swaps fix price but not carbon."),
+    tile("Unmatched load", pct(1 - mt.hourly_cfe), "Met by grid power in the same hour", "1 − hourly matching. Block swaps fix price but not carbon."),
   ].join("");
 
   const i = S.month - 1, hours = [...Array(24).keys()];

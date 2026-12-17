@@ -6,7 +6,7 @@ A decision engine for a hypothetical **250 MW AI data center in California** tha
 
 This is a **buyer-side** procurement model, kept separate from developer-side project finance.
 
-**[Open the interactive dashboard](https://sayalilamne.github.io/ppa-risk-engine/)** · [Case study](docs/case_study.md) · [Excel model](outputs/finance/ppa_financial_model.xlsx)
+**[Open the interactive dashboard](https://sayalilamne.com/ppa-risk-engine/)** · [Case study](docs/case_study.md) · [Excel model](outputs/finance/ppa_financial_model.xlsx)
 
 ## Answer in one paragraph
 
@@ -21,7 +21,7 @@ Built as a portfolio project by Sayali Lamne. It follows the [BYOG Energy Mix De
 | 1. Spec and data foundation | [Requirements](docs/requirements.md), public hourly data for 2025, assumptions, data quality, market analysis | Done |
 | 2. Settlement and finance engine | Hourly VPPA, physical PPA and swap settlement, 15-year cash flows, NPV, break-even strikes, annual and hourly matching, [Excel model](outputs/finance/ppa_financial_model.xlsx) | Done |
 | 3. Risk engine and optimizer | Monte Carlo, VaR and CVaR, price, volume, shape and basis risk, physical/virtual switch, cost-versus-risk frontier | Done |
-| 4. Interactive dashboard and case study | [Seven-page dashboard](https://sayalilamne.github.io/ppa-risk-engine/) running the Python engine in the browser, [case study](docs/case_study.md), [decision log](docs/decision_log.md), [risk register](docs/risk_register.md) | In review |
+| 4. Interactive dashboard and case study | [Dashboard with a how-to page and seven sections](https://sayalilamne.com/ppa-risk-engine/) running the Python engine in the browser, [case study](docs/case_study.md), [decision log](docs/decision_log.md), [risk register](docs/risk_register.md) | Done |
 
 ## The strategies
 
