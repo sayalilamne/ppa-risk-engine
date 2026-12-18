@@ -117,6 +117,15 @@ main { padding: clamp(24px, 4vh, 44px) 0 64px; }
 /* Same glide as the Building as a Battery project page: start faint and 56px low, then ease up quickly */
 .reveal { opacity: 0.16; transform: translateY(56px); }
 .reveal.in { opacity: 1; transform: none; transition: opacity 0.55s ease-out, transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s, box-shadow 0.25s; }
+/* A section that has slid up behind the header fades back, as on the Building as a Battery page */
+.card { transition: opacity 0.55s ease-out, border-color 0.25s, box-shadow 0.25s; }
+.card.past, .card.reveal.in.past { opacity: 0.16; }
+/* On wider screens, scrolling settles each section just under the progress bar */
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  html { scroll-snap-type: y proximity; }
+  .page.active .card { scroll-snap-align: start; }
+  .page.active .card .card, .page.active .card.sticky { scroll-snap-align: none; }
+}
 /* Result numbers in running text */
 .hi { color: var(--accent-ink); font-weight: 600; }
 /* Info button after a page title: its tooltip holds the page description */

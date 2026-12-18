@@ -231,7 +231,30 @@ const revealer = "IntersectionObserver" in window
       if (e.isIntersecting) { e.target.classList.add("in"); revealer.unobserve(e.target); }
     }), { rootMargin: "0px 0px -6% 0px", threshold: 0.04 })
   : null;
+// Height of the sticky header (section line, plus the context bar on dashboard pages).
+function headerHeight() {
+  const bar = $("#bar");
+  return $("#steps").offsetHeight + (bar && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0);
+}
+// Sections snap to sit just under the header; a section that has mostly slid behind it fades back.
+let pastRaf = 0;
+function markPast() {
+  cancelAnimationFrame(pastRaf);
+  pastRaf = requestAnimationFrame(() => {
+    const H = headerHeight();
+    document.documentElement.style.scrollPaddingTop = `${H + 16}px`;
+    $$(".page.active .card").forEach((c) => {
+      if (c.parentElement.closest(".card")) return;
+      const r = c.getBoundingClientRect();
+      c.classList.toggle("past", H - r.top > Math.min(r.height * 0.4, 220));
+    });
+  });
+}
+window.addEventListener("scroll", markPast, { passive: true });
+window.addEventListener("resize", markPast);
+
 function revealCards() {
+  markPast();
   if (!revealer) return;
   $$(".page.active .card").forEach((c) => {
     if (c.parentElement.closest(".card") || c.classList.contains("reveal")) return;
