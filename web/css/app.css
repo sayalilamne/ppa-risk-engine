@@ -114,8 +114,9 @@ main { padding: clamp(24px, 4vh, 44px) 0 64px; }
 .card:hover { border-color: #d6d1cb; box-shadow: 0 6px 22px rgba(17, 17, 17, 0.06); }
 .card .card { border: 0; padding: 0; box-shadow: none; border-radius: 0; }
 /* Boxes glide up into place as they scroll into view */
-.reveal { opacity: 0; transform: translateY(22px); }
-.reveal.in { opacity: 1; transform: none; transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s, box-shadow 0.25s; }
+/* Same glide as the Building as a Battery project page: start faint and 56px low, then ease up quickly */
+.reveal { opacity: 0.16; transform: translateY(56px); }
+.reveal.in { opacity: 1; transform: none; transition: opacity 0.55s ease-out, transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s, box-shadow 0.25s; }
 /* Result numbers in running text */
 .hi { color: var(--accent-ink); font-weight: 600; }
 /* Info button after a page title: its tooltip holds the page description */
