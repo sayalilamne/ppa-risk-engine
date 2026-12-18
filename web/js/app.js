@@ -199,15 +199,16 @@ function bindUI() {
   $("#assump-search").addEventListener("input", renderAssumptions);
 }
 
-// Sections in reading order: full label on wide screens, short on medium, tiny on phones.
+// Sections in reading order. The full title wraps onto two lines when space is tight;
+// short and tiny are only for narrow screens.
 const STOPS = [
   { id: "instructions", label: "Instructions (How to use)", short: "How to use", tiny: "How to" },
   { id: "summary", label: "Executive summary", short: "Summary", tiny: "Summary" },
-  { id: "market", label: "Market intelligence", short: "Market", tiny: "Market" },
+  { id: "market", label: "Market intelligence assumptions", short: "Market", tiny: "Market" },
   { id: "contracts", label: "PPA contract builder", short: "Contracts", tiny: "PPAs" },
   { id: "portfolio", label: "Portfolio simulator", short: "Portfolio", tiny: "Mix" },
-  { id: "risk", label: "Risk analysis", short: "Risk", tiny: "Risk" },
-  { id: "hourly", label: "Hourly energy", short: "Hourly", tiny: "Hourly" },
+  { id: "risk", label: "Risk analysis results", short: "Risk", tiny: "Risk" },
+  { id: "hourly", label: "Hourly energy analysis results", short: "Hourly", tiny: "Hourly" },
   { id: "method", label: "Methodology & sources", short: "Method", tiny: "Method" },
 ];
 
@@ -221,6 +222,22 @@ function route() {
   pageNav();
   renderPage(S.page);
   window.scrollTo({ top: 0 });
+  revealCards();
+}
+
+// Boxes glide into place as they scroll into view.
+const revealer = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add("in"); revealer.unobserve(e.target); }
+    }), { rootMargin: "0px 0px -6% 0px", threshold: 0.04 })
+  : null;
+function revealCards() {
+  if (!revealer) return;
+  $$(".page.active .card").forEach((c) => {
+    if (c.parentElement.closest(".card") || c.classList.contains("reveal")) return;
+    c.classList.add("reveal");
+    revealer.observe(c);
+  });
 }
 
 // ------------------------------------------------------------------ section line
@@ -248,7 +265,7 @@ function drawSteps() {
       + STOPS.slice(1).map((_, i) => `<path d="M${(at(i) + at(i + 1)) / 2 - 3},${LY - 5}l5,5l-5,5"></path>`).join("")
       + STOPS.map((_, i) => `<circle cx="${at(i)}" cy="${LY}" r="${narrow ? 7.5 : DOT}"></circle>`).join("")
       + "</svg>"
-      + STOPS.map((s, i) => `<button style="left:${at(i)}px" data-i="${i}" aria-label="${s.label}">${w / n < 70 ? s.tiny : w / n < 168 ? s.short : s.label}</button>`).join("");
+      + STOPS.map((s, i) => `<button style="left:${at(i)}px;max-width:${Math.floor(w / n) - 6}px" data-i="${i}" aria-label="${s.label}">${w / n < 64 ? s.tiny : w / n < 80 ? s.short : s.label}</button>`).join("");
     $$("button", box).forEach((b) => {
       const i = +b.dataset.i;
       b.addEventListener("click", () => { steps.over = null; location.hash = `#${STOPS[i].id}`; });
@@ -354,21 +371,21 @@ function renderSummary() {
   const mvPick = S.dash.picks.market_value[k === "D" ? "balanced" : "balanced_hourly_cfe_floor"];
   const sizes = r.sizes_mw;
   const parts = [];
-  if (sizes.solar) parts.push(`a ${mw(sizes.solar)} solar VPPA`);
-  if (sizes.wind) parts.push(`a ${mw(sizes.wind)} wind VPPA`);
-  if (sizes.swap) parts.push(`a ${mw(sizes.swap)} fixed-price block swap`);
+  if (sizes.solar) parts.push(`a <span class="hi">${mw(sizes.solar)}</span> solar VPPA`);
+  if (sizes.wind) parts.push(`a <span class="hi">${mw(sizes.wind)}</span> wind VPPA`);
+  if (sizes.swap) parts.push(`a <span class="hi">${mw(sizes.swap)}</span> fixed-price block swap`);
   const headline = k === "D" ? "Strategy D: wind VPPA plus a fixed-price block swap" : "Strategy D24: solar and wind VPPAs plus a block swap";
   const termsNote = isDefaultTerms() ? "" : `<p class="note">Using your contract terms from the PPA contract builder.</p>`;
   $("#reco").innerHTML = `<div class="eyebrow">Recommendation${k === "D24" ? " · 24/7 clean target" : " · 50% annual clean target"}</div>
     <h2>${headline}</h2>
-    <p>Sign ${parts.join(", ").replace(/, ([^,]*)$/, " and $1")}. Expected 15-year cost is ${M(r.risk.expected)}, ${M(premium)} more than buying everything from the market, but the worst-5% average falls from ${M(a.risk.cvar95)} to ${M(r.risk.cvar95)}: <b>${M(cvarCut)} less downside</b>.</p>
+    <p>Sign ${parts.join(", ").replace(/, ([^,]*)$/, " and $1")}. Expected 15-year cost is <span class="hi">${M(r.risk.expected)}</span>, <span class="hi">${M(premium)}</span> more than buying everything from the market, but the worst-5% average falls from <span class="hi">${M(a.risk.cvar95)}</span> to <span class="hi">${M(r.risk.cvar95)}</span>: <b><span class="hi">${M(cvarCut)}</span> less downside</b>.</p>
     ${mixBar(p)}
     <ul>
-      <li>Price risk falls by ${pct(r.risk.hedge_effectiveness)} (standard deviation of 15-year cost vs strategy A).</li>
-      <li>Clean energy: ${pct(r.matching.annual_matching)} annual and ${pct(r.matching.hourly_cfe)} hourly matching.</li>
-      <li>Most of the premium is the assumed strike price, not the hedge: at market-value strikes this structure costs about ${M(mvPick.expected - mvA.expected)} more than strategy A.</li>
-      ${r.matching.fixed_price_share > 1.001 ? `<li>Fixed-price volume is ${pct(r.matching.fixed_price_share)} of annual load. The flat swap covers calm hours, so in windy hours the position is over-hedged and the excess settles financially at the hub. The optimizer accepts that because wind output and prices tend to move in opposite directions.</li>` : ""}
-      ${k === "D" ? `<li>A 24/7 target (D24) adds solar and costs ${M(d24.risk.expected - d.risk.expected)} more in expected PV.</li>` : `<li>Versus D (50% annual), the 24/7 target costs ${M(r.risk.expected - d.risk.expected)} more and lifts hourly matching from ${pct(d.matching.hourly_cfe)} to ${pct(r.matching.hourly_cfe)}.</li>`}
+      <li>Price risk falls by <span class="hi">${pct(r.risk.hedge_effectiveness)}</span> (standard deviation of 15-year cost vs strategy A).</li>
+      <li>Clean energy: <span class="hi">${pct(r.matching.annual_matching)}</span> annual and <span class="hi">${pct(r.matching.hourly_cfe)}</span> hourly matching.</li>
+      <li>Most of the premium is the assumed strike price, not the hedge: at market-value strikes this structure costs about <span class="hi">${M(mvPick.expected - mvA.expected)}</span> more than strategy A.</li>
+      ${r.matching.fixed_price_share > 1.001 ? `<li>Fixed-price volume is <span class="hi">${pct(r.matching.fixed_price_share)}</span> of annual load. The flat swap covers calm hours, so in windy hours the position is over-hedged and the excess settles financially at the hub. The optimizer accepts that because wind output and prices tend to move in opposite directions.</li>` : ""}
+      ${k === "D" ? `<li>A 24/7 target (D24) adds solar and costs <span class="hi">${M(d24.risk.expected - d.risk.expected)}</span> more in expected PV.</li>` : `<li>Versus D (50% annual), the 24/7 target costs <span class="hi">${M(r.risk.expected - d.risk.expected)}</span> more and lifts hourly matching from <span class="hi">${pct(d.matching.hourly_cfe)}</span> to <span class="hi">${pct(r.matching.hourly_cfe)}</span>.</li>`}
     </ul>${termsNote}`;
 
   $("#summary-tiles").innerHTML = [
@@ -443,19 +460,19 @@ function risksAndAsks() {
   const lowGap = r.deterministic.pv_low - a.deterministic.pv_low;
   const phys = S.dash.physical_vs_virtual.find((x) => x.strategy === S.target) || S.dash.physical_vs_virtual[0];
   $("#key-risks").innerHTML = [
-    `<li><b>Prices stay low.</b> If market prices run 30% below forecast for 15 years, the hedge costs ${M(lowGap)} more than buying from the market. That is the price of certainty.</li>`,
+    `<li><b>Prices stay low.</b> If market prices run 30% below forecast for 15 years, the hedge costs <span class="hi">${M(lowGap)}</span> more than buying from the market. That is the price of certainty.</li>`,
     S.inputs.wind_strike > be.wind + 1
-      ? `<li><b>Strike premium.</b> The assumed wind strike (${usd(S.inputs.wind_strike)}) is ${usd(S.inputs.wind_strike - be.wind, 0)}/MWh above its break-even of ${usd(be.wind, 1)}/MWh. Real offers must be benchmarked before signing.</li>`
-      : `<li><b>Strike realism.</b> The wind strike (${usd(S.inputs.wind_strike)}) is at or below its break-even of ${usd(be.wind, 1)}/MWh. Developers rarely accept that; check it against their minimum strike.</li>`,
-    `<li><b>Wind volume.</b> If wind output runs 10% below P50 for all 15 years, D's 15-year cost moves by about ${M(swing("Wind output") / 2)}. In the simulations calm years also tend to have higher prices (correlation −0.3), which the fixed-price swap absorbs.</li>`,
-    `<li><b>Basis.</b> VPPAs settle at SP15 but the site pays SCE prices, on average $${S.dash.market.basis.mean_basis.toFixed(2)}/MWh higher. Virtual contracts leave that spread unhedged.</li>`,
+      ? `<li><b>Strike premium.</b> The assumed wind strike (${usd(S.inputs.wind_strike)}) is ${usd(S.inputs.wind_strike - be.wind, 0)}/MWh above its break-even of <span class="hi">${usd(be.wind, 1)}/MWh</span>. Real offers must be benchmarked before signing.</li>`
+      : `<li><b>Strike realism.</b> The wind strike (${usd(S.inputs.wind_strike)}) is at or below its break-even of <span class="hi">${usd(be.wind, 1)}/MWh</span>. Developers rarely accept that; check it against their minimum strike.</li>`,
+    `<li><b>Wind volume.</b> If wind output runs 10% below P50 for all 15 years, D's 15-year cost moves by about <span class="hi">${M(swing("Wind output") / 2)}</span>. In the simulations calm years also tend to have higher prices (correlation −0.3), which the fixed-price swap absorbs.</li>`,
+    `<li><b>Basis.</b> VPPAs settle at SP15 but the site pays SCE prices, on average <span class="hi">$${S.dash.market.basis.mean_basis.toFixed(2)}/MWh</span> higher. Virtual contracts leave that spread unhedged.</li>`,
     `<li><b>Not modeled:</b> counterparty credit, collateral, project delays, and changes to CAISO market rules.</li>`,
   ].join("");
   $("#contract-asks").innerHTML = [
-    `<li><b>Wind strike.</b> Each ±$10/MWh is worth ${M(swing("Wind strike") / 2)} in 15-year PV. The single biggest lever.</li>`,
-    `<li><b>Swap strike.</b> Each ±$5/MWh moves cost by ${M(swing("Swap strike") / 2)}. Shop it across several counterparties.</li>`,
-    `<li><b>Negative-price clause.</b> For solar, suspending settlement in negative hours raises the break-even strike from $${S.dash.results.D.break_even.solar.toFixed(0)} to about $28/MWh in the buyer's favor. Ask for "suspend" or a $0 floor.</li>`,
-    `<li><b>Physical delivery or a hub-to-load basis swap.</b> Physical delivery cuts strategy ${phys.strategy}'s expected cost by ${M(phys.virtual_expected - phys.physical_expected)} by removing basis on matched hours.</li>`,
+    `<li><b>Wind strike.</b> Each ±$10/MWh is worth <span class="hi">${M(swing("Wind strike") / 2)}</span> in 15-year PV. The single biggest lever.</li>`,
+    `<li><b>Swap strike.</b> Each ±$5/MWh moves cost by <span class="hi">${M(swing("Swap strike") / 2)}</span>. Shop it across several counterparties.</li>`,
+    `<li><b>Negative-price clause.</b> For solar, suspending settlement in negative hours raises the break-even strike from <span class="hi">$${S.dash.results.D.break_even.solar.toFixed(0)}</span> to about <span class="hi">$28/MWh</span> in the buyer's favor. Ask for "suspend" or a $0 floor.</li>`,
+    `<li><b>Physical delivery or a hub-to-load basis swap.</b> Physical delivery cuts strategy ${phys.strategy}'s expected cost by <span class="hi">${M(phys.virtual_expected - phys.physical_expected)}</span> by removing basis on matched hours.</li>`,
     `<li><b>Volume terms.</b> Pay-as-produced puts output risk on the buyer. Ask for a P90 production guarantee or a shaped block.</li>`,
   ].join("");
 }
@@ -496,10 +513,10 @@ function renderMarket() {
   { yaxis: { title: { text: "Hours" } }, showlegend: false, bargap: 0.45, margin: { t: 20 } });
 
   $("#market-notes").innerHTML = `
-    <p><b>Solar's MWh is worth ${pct(hub.solar_capture_rate)} of an average MWh.</b> Solar produces when everyone else's solar does, so it sells into the cheapest hours. A solar PPA at a strike well above ${usd(hub.solar_capture_price, 0)} pays a premium every year.</p>
-    <p><b>Wind earns close to the average price</b> (${pct(hub.wind_capture_rate)}) because it produces at night and in the evening ramp.</p>
-    <p><b>Negative prices are a contract term, not a footnote.</b> With ${hub.negative_hours} negative hours, a VPPA that settles every hour makes the buyer pay more than the strike at midday in spring.</p>
-    <p><b>The site pays a premium over the hub.</b> The SCE load zone averaged $${m.basis.mean_basis.toFixed(2)}/MWh above SP15; hub-settled contracts do not hedge it.</p>`;
+    <p><b>Solar's MWh is worth <span class="hi">${pct(hub.solar_capture_rate)}</span> of an average MWh.</b> Solar produces when everyone else's solar does, so it sells into the cheapest hours. A solar PPA at a strike well above <span class="hi">${usd(hub.solar_capture_price, 0)}</span> pays a premium every year.</p>
+    <p><b>Wind earns close to the average price</b> (<span class="hi">${pct(hub.wind_capture_rate)}</span>) because it produces at night and in the evening ramp.</p>
+    <p><b>Negative prices are a contract term, not a footnote.</b> With <span class="hi">${hub.negative_hours}</span> negative hours, a VPPA that settles every hour makes the buyer pay more than the strike at midday in spring.</p>
+    <p><b>The site pays a premium over the hub.</b> The SCE load zone averaged <span class="hi">$${m.basis.mean_basis.toFixed(2)}/MWh</span> above SP15; hub-settled contracts do not hedge it.</p>`;
 }
 
 // ------------------------------------------------------------------ 3. contracts

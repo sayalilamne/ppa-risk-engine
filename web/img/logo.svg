@@ -1,10 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="A signed power contract beside a transmission tower">
-  <!-- Same icon rules as the RE investment dashboard: 128 grid, solid black subject, white cut-outs 3.5 wide, 6 wide round strokes. -->
-  <!-- Contract: a page with a folded corner, terms and a signature -->
-  <path d="M6 24a6 6 0 0 1 6-6h32l16 16v76a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="#111"/>
-  <path d="M44 18v12a4 4 0 0 0 4 4h12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
-  <path d="M16 46h24M16 58h30M16 70h26" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
-  <path d="M16 99c4-9 7-9 8-3s3 7 7-1 6-6 6-1 3 4 8 2" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Transmission tower -->
-  <path d="M93 8 76 120M93 8l17 112M70 26h46M64 46h58M70 26v6M116 26v6M64 46v6M122 46v6M87.2 46l16.7 34M98.8 46l-16.7 34M82.1 80h21.8M82.1 80 110 120M103.9 80 76 120M70 120h46" fill="none" stroke="#111" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="A power contract checklist with a transmission tower in front and a lightning bolt between them">
+  <!-- 128 grid, solid black subject, white cut-outs 3.5 wide, 6 wide round strokes. -->
+  <!-- Contract: a page with a folded corner and a checklist -->
+  <path d="M4 34a6 6 0 0 1 6-6h30l16 16v72a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="#111"/>
+  <path d="M40 28v12a4 4 0 0 0 4 4h12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="14" y="52" width="12" height="12" rx="2.5"/>
+    <rect x="14" y="74" width="12" height="12" rx="2.5"/>
+    <rect x="14" y="96" width="12" height="12" rx="2.5"/>
+    <path d="M17 58l3 3 5.5-7M17 80l3 3 5.5-7"/>
+    <path d="M33 58h12M33 80h12M33 102h8"/>
+  </g>
+  <!-- Lightning bolt between the page and the tower -->
+  <path d="M57 5 45 21h7l-4 12 14-17h-7l5-11z" fill="#111" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke"/>
+  <!-- Transmission tower in front of the page: a white halo first, then the black tower -->
+  <defs><path id="t" d="M93 8 76 120M93 8l17 112M70 26h46M64 46h58M70 26v6M116 26v6M64 46v6M122 46v6M87.2 46l16.7 34M98.8 46l-16.7 34M82.1 80h21.8M82.1 80 110 120M103.9 80 76 120M70 120h46"/></defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 0)">
+    <use href="#t" stroke="#fff" stroke-width="13"/>
+    <use href="#t" stroke="#111" stroke-width="6"/>
+  </g>
 </svg>
