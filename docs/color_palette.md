@@ -12,7 +12,7 @@ All colors are defined as CSS custom properties in [web/css/app.css](../web/css/
 |---|---|---|---|
 | Dark crimson | `#67001f` | End of the diverging scale (reference) | 13.2:1 |
 | Crimson | `#b2182b` | Solar (strategy B, solar VPPA); highest prices on the heatmap | 6.9:1 |
-| Coral ink | `#b8452f` | Highlighted result numbers in text, section eyebrows, cost increases | 5.3:1 |
+| Coral ink | `#b8452f` | Result numbers: headline number tiles and highlighted numbers in text; recommendation label; cost increases | 5.3:1 |
 | Coral | `#db634c` | **Accent:** your portfolio, focus outline | 3.6:1 (graphics only) |
 | Heat coral | `#d6604d` | High prices on the heatmap | 3.7:1 (graphics only) |
 | Peach | `#f4a582` | Floating market purchases (fixed vs floating, grid cost bar, mix bar) | 2.0:1 (fills only) |
@@ -43,7 +43,7 @@ All colors are defined as CSS custom properties in [web/css/app.css](../web/css/
 | Ink | `#111111` | Headings, bold text, chart titles |
 | Body | `#333333` | Descriptive body text (light Raleway) |
 | Result text | `#5c5c5c` | Text that reports results (Inter regular), so coral numbers stand out |
-| Muted | `#6b6b6b` | Chart notes, axis labels, captions |
+| Muted | `#6b6b6b` | Chart notes, axis labels, captions, the page name above each page title |
 | Warm gray | `#8b857d` | Strategy A (market only), chart baselines |
 | Border | `#e4e1dd` | Section boxes, control dividers |
 | Hairline | `#eeeae5` | Chart gridlines |
