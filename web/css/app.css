@@ -218,11 +218,17 @@ td.wrap, th.wrap { white-space: normal; text-align: left; }
 .risk-list { padding-left: 18px; display: grid; gap: 10px; font-size: 14px; }
 .plain { padding-left: 18px; display: grid; gap: 6px; margin-top: 10px; }
 .conventions p { margin-top: 10px; }
-.doc-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 clamp(20px, 3vw, 40px); }
-.doc-links a { display: block; padding: 14px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-.doc-links a b { display: block; font-size: 17px; }
-.doc-links a span { font: 400 13px var(--data); color: var(--mute); }
-.doc-links a:hover b { color: var(--accent-ink); }
+.docs-card { margin-bottom: clamp(32px, 5vh, 48px); }
+.doc-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 clamp(20px, 3vw, 40px); }
+.doc-links a { display: block; padding: 16px 0; border-bottom: 1px solid var(--line); text-decoration: none; transform-origin: left center; transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.doc-links a b { display: block; font-size: 17px; font-weight: 600; }
+.doc-links a .t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: #b9b3ac; transition: color 0.25s, text-decoration-color 0.25s; }
+.doc-links a .arr { position: relative; left: 0; top: 0; margin-left: 6px; font-size: 15px; transition: left 0.35s cubic-bezier(0.16, 1, 0.3, 1), top 0.35s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s; }
+.doc-links a .d { display: block; margin-top: 4px; font: 400 13px/1.5 var(--data); color: var(--mute); }
+/* Hover: the link grows a little, turns coral and the arrow nudges toward the top-right corner */
+.doc-links a:hover, .doc-links a:focus-visible { transform: scale(1.04); }
+.doc-links a:hover .t, .doc-links a:focus-visible .t { color: var(--accent-ink); text-decoration-color: currentColor; }
+.doc-links a:hover .arr, .doc-links a:focus-visible .arr { color: var(--accent-ink); left: 3px; top: -3px; }
 .search { width: 100%; padding: 8px 12px; border: 1px solid #cfcac4; border-radius: 7px; background: #fff; font: 400 14px var(--data); margin-bottom: 8px; }
 .tag { display: inline-block; font: 600 11.5px/1 var(--data); border-radius: 4px; padding: 4px 7px; white-space: nowrap; color: var(--body); background: #f4f0ec; }
 .busy { opacity: 0.6; transition: opacity 120ms; }
