@@ -231,7 +231,32 @@ const revealer = "IntersectionObserver" in window
       if (e.isIntersecting) { e.target.classList.add("in"); revealer.unobserve(e.target); }
     }), { rootMargin: "0px 0px -6% 0px", threshold: 0.04 })
   : null;
+// Height of the sticky header (section line, plus the context bar on dashboard pages).
+function headerHeight() {
+  const bar = $("#bar");
+  return $("#steps").offsetHeight + (bar && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0);
+}
+// Sections snap to sit just under the header; a section that has mostly slid behind it fades back.
+let pastRaf = 0;
+function markPast() {
+  cancelAnimationFrame(pastRaf);
+  pastRaf = requestAnimationFrame(() => {
+    const H = headerHeight();
+    document.documentElement.style.scrollPaddingTop = `${H + 16}px`;
+    $$(".page.active .card").forEach((c) => {
+      if (c.parentElement.closest(".card")) return;
+      // Panels with controls (sliders, toggles) never fade: they stay fully readable while in use.
+      if (c.classList.contains("sticky") || c.querySelector("input, .seg")) { c.classList.remove("past"); return; }
+      const r = c.getBoundingClientRect();
+      c.classList.toggle("past", H - r.top > Math.min(r.height * 0.4, 220));
+    });
+  });
+}
+window.addEventListener("scroll", markPast, { passive: true });
+window.addEventListener("resize", markPast);
+
 function revealCards() {
+  markPast();
   if (!revealer) return;
   $$(".page.active .card").forEach((c) => {
     if (c.parentElement.closest(".card") || c.classList.contains("reveal")) return;
@@ -348,7 +373,7 @@ function mixParts(p) {
     { k: "Solar VPPA", v: p.solar_share, c: "var(--s-B)" },
     { k: "Wind VPPA", v: p.wind_share, c: "var(--s-C)" },
     { k: "Block swap", v: p.swap_share, c: "var(--s-D)" },
-    { k: "Floating (market)", v: Math.max(0, 1 - fixed), c: "var(--s-A)" },
+    { k: "Floating (market)", v: Math.max(0, 1 - fixed), c: "var(--s-float)" },
   ];
 }
 function mixBar(p) {
@@ -503,8 +528,8 @@ function renderMarket() {
     { type: "scatter", mode: "lines+markers", name: "Solar capture", x: MONTHS, y: m.monthly_capture.solar, line: { color: t.s.B, width: 2 }, marker: { size: 6 } },
   ], { yaxis: { title: { text: "$/MWh" }, tickprefix: "$" }, hovermode: "x unified", margin: { t: 36 } });
 
-  Charts.plot("ch-duration", [{ type: "scatter", mode: "lines", name: "SP15 price", x: m.duration.pct, y: m.duration.price, line: { color: "#67509a", width: 2 },
-    fill: "tozeroy", fillcolor: "rgba(154,128,200,0.14)", hovertemplate: "%{x:.0f}% of hours above $%{y:.1f}/MWh<extra></extra>" }],
+  Charts.plot("ch-duration", [{ type: "scatter", mode: "lines", name: "SP15 price", x: m.duration.pct, y: m.duration.price, line: { color: "#2166ac", width: 2 },
+    fill: "tozeroy", fillcolor: "rgba(67,147,195,0.14)", hovertemplate: "%{x:.0f}% of hours above $%{y:.1f}/MWh<extra></extra>" }],
   { xaxis: { title: { text: "% of hours" }, ticksuffix: "%" }, yaxis: { title: { text: "$/MWh" }, tickprefix: "$" }, showlegend: false });
 
   Charts.plot("ch-neg", [{ type: "bar", name: "Negative hours", x: MONTHS, y: m.monthly_neg_hours, marker: { color: t.s.D },
@@ -599,7 +624,7 @@ function renderPortfolio() {
   const fixed = fixedRaw.map((v) => Math.min(1, v));
   Charts.plot("ch-fixed", [
     { type: "bar", orientation: "h", name: "Fixed price", y: cats, x: fixed.map((v) => v * 100), marker: { color: t.s.D }, text: fixedRaw.map((v) => (v > 1.001 ? `${pct(v)} (over-hedged)` : pct(v))), textposition: "inside", insidetextanchor: "start", textfont: { color: "#fff", size: 11 }, hovertemplate: "%{y}: %{x:.0f}% fixed<extra></extra>" },
-    { type: "bar", orientation: "h", name: "Floating (market)", y: cats, x: fixed.map((v) => (1 - v) * 100), marker: { color: t.s.A }, hovertemplate: "%{y}: %{x:.0f}% floating<extra></extra>" },
+    { type: "bar", orientation: "h", name: "Floating (market)", y: cats, x: fixed.map((v) => (1 - v) * 100), marker: { color: t.s.Float }, hovertemplate: "%{y}: %{x:.0f}% floating<extra></extra>" },
   ], { barmode: "stack", xaxis: { ticksuffix: "%", range: [0, 100] }, yaxis: { autorange: "reversed", showgrid: false }, margin: { l: 150, t: 44 }, bargap: 0.3 },
   { columns: ["Strategy", "Fixed %", "Floating %"], rows: cats.map((c, i) => [c, fixed[i] * 100, (1 - fixed[i]) * 100]) });
 
@@ -607,14 +632,18 @@ function renderPortfolio() {
   const items = [["Grid", c.grid[0]], ["Solar PPA", c.solar ? c.solar[0] : 0], ["Wind PPA", c.wind ? c.wind[0] : 0], ["Swap", c.swap[0]]];
   if (c.surplus_basis[0]) items.push(["Basis", c.surplus_basis[0]]);
   const shown = items.filter(([, v]) => Math.abs(v) > 1);
+  // Floating bars (a waterfall drawn by hand) so each component gets its own color.
+  const compColor = { Grid: t.s.Float, "Solar PPA": t.s.B, "Wind PPA": t.s.C, Swap: t.s.D, Basis: t.s.A };
+  let run = 0;
+  const bars = shown.map(([k, v]) => { const m = v / 1e6, base = m >= 0 ? run : run + m; run += m; return { k, base, h: Math.abs(m), m }; });
+  bars.push({ k: "Net", base: 0, h: c.net[0] / 1e6, m: c.net[0] / 1e6, total: true });
   Charts.plot("ch-components", [{
-    type: "waterfall", orientation: "v", x: [...shown.map((x) => x[0]), "Net"], y: [...shown.map((x) => x[1] / 1e6), 0],
-    measure: [...shown.map(() => "relative"), "total"], textposition: "outside", cliponaxis: false,
-    text: [...shown.map((x) => `${x[1] >= 0 ? "+" : "−"}$${Math.abs(x[1] / 1e6).toFixed(0)}M`), `$${(c.net[0] / 1e6).toFixed(0)}M`],
-    textfont: { color: t.text2 }, connector: { line: { color: t.base, width: 1 } },
-    increasing: { marker: { color: t.s.A } }, decreasing: { marker: { color: t.s.D } }, totals: { marker: { color: t.text } },
-    hovertemplate: "%{x}: %{y:,.1f} $M<extra></extra>",
-  }], { yaxis: { title: { text: "$M, year 1" }, tickprefix: "$" }, showlegend: false, margin: { t: 24 } },
+    type: "bar", x: bars.map((b) => b.k), base: bars.map((b) => b.base), y: bars.map((b) => b.h),
+    marker: { color: bars.map((b) => (b.total ? t.s.D24 : compColor[b.k] || t.s.A)) },
+    text: bars.map((b) => (b.total ? `$${b.m.toFixed(0)}M` : `${b.m >= 0 ? "+" : "−"}$${Math.abs(b.m).toFixed(0)}M`)),
+    textposition: "outside", cliponaxis: false, textfont: { color: t.text2 },
+    customdata: bars.map((b) => b.m), hovertemplate: "%{x}: %{customdata:,.1f} $M<extra></extra>",
+  }], { yaxis: { title: { text: "$M, year 1" }, tickprefix: "$", rangemode: "tozero" }, showlegend: false, margin: { t: 24 }, bargap: 0.25 },
   { columns: ["Item", "Year-1 $M (cost +)"], rows: [...shown.map((x) => [x[0], x[1] / 1e6]), ["Net cost", c.net[0] / 1e6]] });
 
   const sc = [...STRATS.map((k) => [stratName(k), S.presetRes[k].deterministic, t.s[k]]), ["Your portfolio", r.deterministic, t.s.Custom]];

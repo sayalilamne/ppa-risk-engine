@@ -43,6 +43,7 @@
   <main id="main">
     <!-- ================= 0. INSTRUCTIONS ================= -->
     <section class="page" id="page-instructions" aria-labelledby="h-instructions">
+      <div class="card how-card">
       <h2 id="h-instructions">How to use it</h2>
       <ol class="how">
         <li><h3>Pick a clean-energy target</h3><p>Start on the <b>Executive summary</b>. Switch between 50% annual matching and 60% hourly (24/7) matching to see the recommended contract mix and what it costs.</p></li>
@@ -52,6 +53,8 @@
         <li><h3>Stress-test it</h3><p><b>Risk analysis results</b> runs your portfolio through 2,000 simulated 15-year futures and shows the downside (VaR and CVaR) and what drives it.</p></li>
         <li><h3>Check the hours and the method</h3><p><b>Hourly energy analysis results</b> shows how much clean power arrives in the hour it is used. <b>Methodology &amp; sources</b> lists every formula, data source and assumption.</p></li>
       </ol>
+      </div>
+      <div class="card facts-card">
       <dl class="facts">
         <div><dt>Buyer</dt><dd>250 MW peak data center<br />1.82 TWh a year</dd></div>
         <div><dt>Market</dt><dd>CAISO day-ahead<br />SP15 hub, SCE load zone</dd></div>
@@ -59,6 +62,7 @@
         <div><dt>Risk model</dt><dd>2,000 Monte Carlo paths<br />VaR and CVaR at 95%</dd></div>
         <div><dt>Money</dt><dd>Nominal $, present value<br />at 7.5% to Jan 2027</dd></div>
       </dl>
+      </div>
       <div class="grid g-2 conventions">
         <div class="card">
           <h3>Who it is for</h3>
@@ -72,6 +76,17 @@
             <li>CVaR 95 is the average cost of the worst 5% of futures. Lower is safer.</li>
             <li>Strike prices are illustrative inputs, not market quotes.</li>
           </ul>
+        </div>
+      </div>
+      <div class="card docs-card">
+        <h2>Read the full analysis</h2><p class="sub">The decision memo, the reasoning behind it and the model itself. Each opens in a new tab.</p>
+        <div class="doc-links">
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/case_study.md" target="_blank" rel="noopener"><b><span class="t">Case study</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Recommendation, trade-offs and what to negotiate</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/decision_log.md" target="_blank" rel="noopener"><b><span class="t">Decision log</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Modeling choices and why</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/risk_register.md" target="_blank" rel="noopener"><b><span class="t">Risk register</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Procurement risks, owners and mitigations</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/methodology.md" target="_blank" rel="noopener"><b><span class="t">Full methodology</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Data, formulas and limitations</span></a>
+            <a href="https://github.com/sayalilamne/ppa-risk-engine/raw/main/outputs/finance/ppa_financial_model.xlsx" target="_blank" rel="noopener"><b><span class="t">Excel model (.xlsx download)</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Live-formula 15-year model</span></a>
+            <a href="https://github.com/sayalilamne/energy-market-analysis" target="_blank" rel="noopener"><b><span class="t">Related project: Energy mix decision matrix</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Decides which generation to build; this project decides how to buy the power</span></a>
         </div>
       </div>
       <button class="btn primary" data-go="summary">Open the dashboard <span aria-hidden="true">→</span></button>
@@ -93,7 +108,7 @@
       <div class="lead-grid">
         <div class="card reco" id="reco"></div>
         <div class="card">
-          <div class="card-head"><div><h2>Cheapest on average is not the safest</h2><p class="sub">Every dot is a portfolio the optimizer tried. Lower-left is better. Violet dots meet the 50% annual clean target.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="card-head"><div><h2>Cheapest on average is not the safest</h2><p class="sub">Every dot is a portfolio the optimizer tried. Lower-left is better. Blue dots meet the 50% annual clean target.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
           <div class="chart" id="ch-frontier"></div><div class="data-table"></div>
         </div>
       </div>
@@ -123,7 +138,7 @@
       <div class="tiles" id="market-tiles"></div>
       <div class="grid g-2">
         <div class="card span-2">
-          <div class="card-head"><div><h2>Average SP15 price by hour and month</h2><p class="sub">Local time. Violet cells are hours that average below $0/MWh: the "duck curve" belly.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
+          <div class="card-head"><div><h2>Average SP15 price by hour and month</h2><p class="sub">Local time. Blue cells are hours that average below $0/MWh: the "duck curve" belly.</p></div><button class="btn-text" data-table-toggle>Table</button></div>
           <div class="chart tall" id="ch-heat"></div><div class="data-table"></div>
         </div>
         <div class="card">
@@ -287,17 +302,6 @@
         <h2 class="page-title" id="h-method">Every number traces to public data and an open formula<span class="info title-info" tabindex="0" role="note" aria-label="The data, formulas and assumptions behind each page. The open-source Python engine that produced them is the same code that runs in your browser." data-tip="The data, formulas and assumptions behind each page. The open-source Python engine that produced them is the same code that runs in your browser."></span></h2>
       </div>
       <div class="grid g-2">
-        <div class="card span-2">
-          <h2>Write-ups</h2><p class="sub">The decision memo and supporting documents</p>
-          <div class="doc-links">
-            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/case_study.md"><b>Case study</b><span>Recommendation, trade-offs and what to negotiate</span></a>
-            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/decision_log.md"><b>Decision log</b><span>Modeling choices and why</span></a>
-            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/risk_register.md"><b>Risk register</b><span>Procurement risks, owners and mitigations</span></a>
-            <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/methodology.md"><b>Full methodology</b><span>Data, formulas and limitations</span></a>
-            <a href="https://github.com/sayalilamne/ppa-risk-engine/raw/main/outputs/finance/ppa_financial_model.xlsx"><b>Excel model</b><span>Live-formula 15-year model</span></a>
-            <a href="https://github.com/sayalilamne/energy-market-analysis"><b>Layer 1: Energy Mix (BYOG)</b><span>What to build; this module decides how to buy</span></a>
-          </div>
-        </div>
         <div class="card">
           <h2>Core formulas</h2><p class="sub">Buyer's view: positive settlement = cash to the buyer</p>
           <div class="prose">

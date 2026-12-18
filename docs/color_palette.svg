@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 236" font-family="Inter, system-ui, sans-serif" role="img" aria-label="Dashboard color palette from dark crimson through coral, peach and butter yellow to navy blue, plus neutrals">
+  <rect width="1120" height="236" fill="#fff"/>
+  <text x="20" y="28" font-size="15" font-weight="600" fill="#111">Power Procurement &amp; PPA Risk Engine: color palette</text>
+  <!-- Warm to cool, 14 swatches of 76 px -->
+  <g font-size="11" fill="#333">
+    <rect x="20" y="44" width="76" height="96" fill="#67001f"/><text x="20" y="158">#67001f</text><text x="20" y="173" fill="#6b6b6b">dark crimson</text>
+    <rect x="96" y="44" width="76" height="96" fill="#b2182b"/><text x="96" y="158">#b2182b</text><text x="96" y="173" fill="#6b6b6b">crimson</text>
+    <rect x="172" y="44" width="76" height="96" fill="#b8452f"/><text x="172" y="158">#b8452f</text><text x="172" y="173" fill="#6b6b6b">coral ink</text>
+    <rect x="248" y="44" width="76" height="96" fill="#db634c"/><text x="248" y="158">#db634c</text><text x="248" y="173" fill="#6b6b6b">coral</text>
+    <rect x="324" y="44" width="76" height="96" fill="#d6604d"/><text x="324" y="158">#d6604d</text><text x="324" y="173" fill="#6b6b6b">heat coral</text>
+    <rect x="400" y="44" width="76" height="96" fill="#f4a582"/><text x="400" y="158">#f4a582</text><text x="400" y="173" fill="#6b6b6b">peach</text>
+    <rect x="476" y="44" width="76" height="96" fill="#fddbc7"/><text x="476" y="158">#fddbc7</text><text x="476" y="173" fill="#6b6b6b">light peach</text>
+    <rect x="552" y="44" width="76" height="96" fill="#e0ac2c"/><text x="552" y="158">#e0ac2c</text><text x="552" y="173" fill="#6b6b6b">butter yellow</text><text x="552" y="187" fill="#6b6b6b" font-style="italic">reserved</text>
+    <rect x="628" y="44" width="76" height="96" fill="#f7f7f7" stroke="#e4e1dd"/><text x="628" y="158">#f7f7f7</text><text x="628" y="173" fill="#6b6b6b">near white</text>
+    <rect x="704" y="44" width="76" height="96" fill="#d1e5f0"/><text x="704" y="158">#d1e5f0</text><text x="704" y="173" fill="#6b6b6b">pale blue</text>
+    <rect x="780" y="44" width="76" height="96" fill="#92c5de"/><text x="780" y="158">#92c5de</text><text x="780" y="173" fill="#6b6b6b">light blue</text>
+    <rect x="856" y="44" width="76" height="96" fill="#4393c3"/><text x="856" y="158">#4393c3</text><text x="856" y="173" fill="#6b6b6b">mid blue</text>
+    <rect x="932" y="44" width="76" height="96" fill="#2166ac"/><text x="932" y="158">#2166ac</text><text x="932" y="173" fill="#6b6b6b">strong blue</text>
+    <rect x="1008" y="44" width="76" height="96" fill="#053061"/><text x="1008" y="158">#053061</text><text x="1008" y="173" fill="#6b6b6b">navy</text>
+  </g>
+  <!-- Neutrals -->
+  <g font-size="11" fill="#333">
+    <text x="20" y="206" font-weight="600" fill="#111">Neutrals</text>
+    <rect x="96" y="194" width="16" height="16" fill="#111"/><text x="118" y="206">#111 ink</text>
+    <rect x="200" y="194" width="16" height="16" fill="#333"/><text x="222" y="206">#333 body</text>
+    <rect x="310" y="194" width="16" height="16" fill="#5c5c5c"/><text x="332" y="206">#5c5c5c result text</text>
+    <rect x="460" y="194" width="16" height="16" fill="#6b6b6b"/><text x="482" y="206">#6b6b6b muted</text>
+    <rect x="590" y="194" width="16" height="16" fill="#8b857d"/><text x="612" y="206">#8b857d warm gray</text>
+    <rect x="740" y="194" width="16" height="16" fill="#e4e1dd"/><text x="762" y="206">#e4e1dd border</text>
+    <rect x="870" y="194" width="16" height="16" fill="#eaf3f9"/><text x="892" y="206">#eaf3f9 blue wash</text>
+  </g>
+</svg>

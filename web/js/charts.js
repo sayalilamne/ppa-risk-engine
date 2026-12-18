@@ -9,7 +9,7 @@ const Charts = (() => {
       surface: css("--surface"), text: css("--text"), text2: css("--text-2"),
       grid: css("--hairline"), base: css("--baseline"), accent: css("--accent"),
       font: css("--font"),
-      s: { A: css("--s-A"), B: css("--s-B"), C: css("--s-C"), D: css("--s-D"), D24: css("--s-D24"), Custom: css("--s-custom") },
+      s: { A: css("--s-A"), B: css("--s-B"), C: css("--s-C"), D: css("--s-D"), D24: css("--s-D24"), Custom: css("--s-custom"), Float: css("--s-float") },
     };
   }
 
@@ -83,11 +83,11 @@ const Charts = (() => {
     return v.toLocaleString(undefined, { maximumFractionDigits: 3 });
   }
 
-  // Sequential violet ramp (one hue, light to dark) and a violet-gray-terracotta diverging ramp centred on $0.
-  const SEQ = [[0, "#f3eff9"], [0.25, "#cfc2e6"], [0.5, "#9a80c8"], [0.75, "#67509a"], [1, "#3a2766"]];
+  // Sequential light-to-navy blue ramp and a red-white-blue diverging ramp centred on $0 (see docs/color_palette.md).
+  const SEQ = [[0, "#f7f7f7"], [0.2, "#d1e5f0"], [0.45, "#92c5de"], [0.65, "#4393c3"], [0.85, "#2166ac"], [1, "#053061"]];
   function diverging(zmin, zmax) {
     const z0 = Math.max(0, Math.min(1, -zmin / (zmax - zmin)));
-    return [[0, "#4b3483"], [z0 * 0.5, "#a996d0"], [z0, "#efedea"], [z0 + (1 - z0) * 0.5, "#eaa18f"], [1, "#a5361f"]];
+    return [[0, "#053061"], [z0 * 0.35, "#2166ac"], [z0 * 0.75, "#92c5de"], [z0, "#f7f7f7"], [z0 + (1 - z0) * 0.25, "#fddbc7"], [z0 + (1 - z0) * 0.55, "#f4a582"], [z0 + (1 - z0) * 0.8, "#d6604d"], [1, "#b2182b"]];
   }
 
   return { tokens, layout, plot, SEQ, diverging, renderTable };
