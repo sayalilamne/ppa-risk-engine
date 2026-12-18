@@ -55,4 +55,13 @@ Each major modeling choice, the options considered, and why one was chosen. Newe
 | D22 | Hosting | Streamlit / server, static site | **Static GitHub Pages**, same as the Energy Mix project. Free, no server, opens from a link. |
 | D23 | Live calculation | Precomputed results only, JavaScript rewrite, Python in the browser | **The project's own Python engine in the browser (Pyodide)**, with the Monte Carlo building blocks precomputed (1.7 MB). One code path, already tested; about 20 ms per update. Precomputed results show while the engine loads. |
 | D24 | Physical surplus in the browser | Exact hourly per path, expected output | **Expected (P50) output** for the surplus-basis term. Exact per path would need 2,000 × 8,760 hourly arrays per year. Tested within 0.1% of the exact engine on the project data. |
-| D25 | Visual style | Custom brand, Material / HIG principles | **Material and HIG principles** (cards, system font, one accent, light and dark) with no brand assets. A colorblind-checked palette with one fixed color per strategy, and a table view for every chart. |
+| D25 | Visual style | Custom brand, Material / HIG principles | **Editorial style shared with the author's website**: Raleway headings and text, Inter for numbers, bordered section cards, one coral accent for result figures. Strategies use a red-to-blue (RdBu-based) palette with one fixed color each, documented in [color_palette.md](color_palette.md); every chart has a table view. |
+
+## Audit and validation
+
+| # | Decision | Options considered | Choice and reason |
+|---|---|---|---|
+| D26 | Clock and daylight saving | Local time, UTC | **UTC start of hour, local fields for reporting only.** Re-audited against the raw CAISO files: the 23-hour and 25-hour days at the 2025 clock changes are kept as real operating hours, with no gaps or duplicates. |
+| D27 | How to show the optimizer's reasoning | Report the pick only, full explanation | **Full explanation** (`optimizer.explain`): objective value, binding constraints with shadow prices, rejected benchmarks and runners-up, and the change from every one-step move. A reviewer can see why D wins, not just that it does. |
+| D28 | How to prove the numbers | Unit tests only, add reconciliation and regression | **Both.** Reconciliation tests (market-only exposure, annual vs hourly, physical vs virtual), edge cases (zero volume, zero generation), benchmark portfolios priced independently, and a regression run on the real data that must reproduce every published figure and the dashboard. |
+| D29 | Spurious matmul warnings | Investigate as a model bug, filter | **Filter, with a guard test.** NumPy 2 on macOS's Accelerate BLAS raises floating-point flags on clean, finite inputs; a test asserts every simulation aggregate is finite. |

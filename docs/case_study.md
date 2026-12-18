@@ -1,8 +1,8 @@
 # Case study: buying power for a 250 MW AI data center
 
-**Module 2: Data Center Power Procurement & Risk Engine.** A decision memo for the CFO, the energy procurement lead and the sustainability lead of a hypothetical 250 MW (peak) data center in Southern California. It covers 15 years of contracts, 2027 to 2041.
+**Power Procurement & PPA Risk Engine.** A decision memo for the CFO, the energy procurement lead and the sustainability lead of a hypothetical 250 MW (peak) data center in Southern California. It covers 15 years of contracts, 2027 to 2041.
 
-> Contract prices in this study are illustrative, not market quotes. Market data is public CAISO 2025 day-ahead data. Every number can be reproduced with the scripts in this repository and explored in the [interactive dashboard](https://sayalilamne.github.io/ppa-risk-engine/).
+> Contract prices in this study are illustrative, not market quotes. Market data is public CAISO 2025 day-ahead data. Every number can be reproduced with the scripts in this repository and explored in the [interactive dashboard](https://sayalilamne.com/ppa-risk-engine/).
 
 ## 1. The question
 
@@ -32,6 +32,15 @@ The site pays the hourly SCE load-zone price for every MWh. Contracts are tools 
 - **B. Solar VPPA (60%)** is the most expensive and the riskiest. Solar earns only 41% of the average price in CAISO, because it produces when every other solar farm does. At a $55 strike against a $16 break-even, it loses money in almost every future (100%) and still leaves night-time prices unhedged.
 - **C. Solar + wind (35% each)** reaches 62% hourly matching but costs $1,037M with a $1,464M tail. Its contracts cover only the hours they produce, so most price risk remains.
 - **D and D24** add a flat **block swap**, which hedges every hour, including the evening peak that renewables miss. This is what cuts risk by more than 90%.
+
+### Why the optimizer landed on D
+
+The optimizer minimizes expected cost + 0.5 × (CVaR 95 − expected cost) over 1,091 mixes, subject to the clean-energy target and a 120% cap on fixed-price volume. Its [full reasoning](optimizer_explained.md) is published:
+
+- **The binding constraint is the 50% clean target.** Relaxing it to 45% would lower the objective by $25M; raising it to 55% would add $17M. Without any clean target, the best mix is an 80% swap and no PPAs.
+- **Solar sits at zero** because at a $55 strike it adds both cost and tail risk: one 5% step of solar adds $35M to the objective.
+- **The swap size is a balance.** 50% instead of 60% saves $2M on average but adds $16M to the worst-5% average; 70% adds $33M to it.
+- **The closest runner-up** (0% solar, 50% wind, 50% swap) is $7M worse on the objective.
 
 ## 3. Most of the premium is the strike price, not the hedge
 
@@ -71,7 +80,8 @@ See the [risk register](risk_register.md). The main limitations of the model:
 1. **Data:** CAISO OASIS day-ahead prices at the SP15 hub and SCE load zone (8,760 hours of 2025), ERA5 weather, modeled solar and wind output, a temperature-driven data center load.
 2. **Settlement engine:** hourly VPPA, physical PPA and block-swap settlements, with three negative-price rules, rolled into 15-year cash flows, NPV and levelized cost. Checked against a live-formula Excel model to the dollar.
 3. **Risk engine:** 2,000 simulated 15-year futures, VaR and CVaR at 95%, hedge value, hedge effectiveness, and risk split into price, volume and basis.
-4. **Optimizer:** a grid search of about 1,100 mixes of solar, wind and swap, scored on expected cost and CVaR with a clean-energy constraint.
+4. **Optimizer:** a grid search of 1,091 mixes of solar, wind and swap, scored on expected cost and CVaR with a clean-energy constraint, with its binding constraints, rejected alternatives and marginal moves reported.
 5. **Dashboard:** the same Python engine runs in the browser with Pyodide, so every slider re-settles the portfolio across all 2,000 futures.
+6. **Validation:** 89 automated tests, including reconciliation (market-only cost, annual vs hourly cash flows, physical vs virtual), edge cases (zero volume, zero generation), benchmark portfolios, and a regression run that reproduces every published number from the raw data.
 
 See the [decision log](decision_log.md) for why each modeling choice was made.

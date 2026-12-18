@@ -195,3 +195,75 @@ def add_risk_sheet(path: Path, metrics: pd.DataFrame, phys: pd.DataFrame, attr: 
             i += 1
     _widths(ws, [16, 26] + [16] * 10)
     wb.save(path)
+
+
+def add_optimizer_sheet(path: Path, explain: dict) -> None:
+    """Add (or replace) an 'Optimizer' sheet: why D and D24 were chosen (values from Python)."""
+    from openpyxl import load_workbook
+    if not path.exists():
+        return
+    wb = load_workbook(path)
+    if "Optimizer" in wb.sheetnames:
+        del wb["Optimizer"]
+    ws = wb.create_sheet("Optimizer", 2)
+    ws["A1"] = "How the optimizer chose D and D24 (15-year PV, $, across 2,000 futures)"
+    ws["A1"].font = Font(bold=True, size=13)
+    titles = {"D": "Strategy D: 50% annual clean target, assumed strikes",
+              "D24": "Strategy D24: 60% hourly floor, assumed strikes",
+              "D_market_value": "Strategy D re-run at market-value strikes"}
+    shares = ["solar_share", "wind_share", "swap_share"]
+    r = 3
+    for key, e in explain.items():
+        s = e["selected"]
+        ws.cell(row=r, column=1, value=titles.get(key, key)).font = Font(bold=True, size=12)
+        ws.cell(row=r + 1, column=1, value="Objective")
+        ws.cell(row=r + 1, column=2, value=e["formula"])
+        ws.cell(row=r + 2, column=1, value="Feasible / candidate mixes")
+        ws.cell(row=r + 2, column=2, value=f"{e['n_feasible']} of {e['n_candidates']}")
+        r += 4
+        _header(ws, r, ["Selected", "Solar", "Wind", "Swap", "Expected", "CVaR 95", "Objective",
+                        "Annual match", "Hourly CFE"])
+        ws.cell(row=r + 1, column=1, value=key)
+        for j, v in enumerate([s[k] for k in shares], 2):
+            ws.cell(row=r + 1, column=j, value=v).number_format = "0%"
+        for j, k in enumerate(["expected", "cvar95", "score"], 5):
+            ws.cell(row=r + 1, column=j, value=s[k]).number_format = MONEY
+        for j, k in enumerate(["annual_matching", "hourly_cfe"], 8):
+            ws.cell(row=r + 1, column=j, value=s[k]).number_format = "0%"
+        r += 3
+        _header(ws, r, ["Constraint", "Value", "Limit", "Binding", "Objective if relaxed one step",
+                        "Objective if tightened one step"])
+        for c in e["constraints"]:
+            r += 1
+            ws.cell(row=r, column=1, value=c["name"])
+            ws.cell(row=r, column=2, value=c["value"]).number_format = "0%"
+            ws.cell(row=r, column=3, value=f"{c['sense']} {c['limit']:.0%}")
+            ws.cell(row=r, column=4, value="yes" if c["binding"] else "no")
+            for j, k in ((5, "relax_one_step"), (6, "tighten_one_step")):
+                if k in c:
+                    ws.cell(row=r, column=j, value=c[k]).number_format = MONEY
+        r += 2
+        _header(ws, r, ["Rejected alternative", "Solar", "Wind", "Swap", "Expected", "CVaR 95",
+                        "Objective vs pick", "Why rejected"])
+        for x in e["rejected"]:
+            r += 1
+            ws.cell(row=r, column=1, value=x["name"])
+            for j, k in enumerate(shares, 2):
+                ws.cell(row=r, column=j, value=x[k]).number_format = "0%"
+            for j, k in ((5, "expected"), (6, "cvar95"), (7, "d_score")):
+                ws.cell(row=r, column=j, value=x[k]).number_format = MONEY
+            ws.cell(row=r, column=8, value=x["why_rejected"])
+        r += 2
+        _header(ws, r, ["One-step move", "Change in expected", "Change in CVaR 95", "Change in objective", "Result"])
+        for x in e["marginal"]:
+            r += 1
+            ws.cell(row=r, column=1, value=x["move"])
+            if x["available"]:
+                for j, k in ((2, "d_expected"), (3, "d_cvar95"), (4, "d_score")):
+                    ws.cell(row=r, column=j, value=x[k]).number_format = MONEY
+                ws.cell(row=r, column=5, value=x["why_rejected"])
+            else:
+                ws.cell(row=r, column=5, value=x["note"])
+        r += 3
+    _widths(ws, [44, 16, 16, 16, 18, 18, 18, 60, 14])
+    wb.save(path)

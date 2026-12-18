@@ -172,6 +172,10 @@ def main() -> None:
     risk_charts.hedge_value(base, pvs["D"], "D", ch)
     risk_charts.attribution(attr, ch)
     risk_charts.tornado(torn, "D", ch)
+    import explain_optimizer
+    explain_optimizer.main()
+    excel_export.add_optimizer_sheet(ROOT / "outputs/finance/ppa_financial_model.xlsx",
+                                     json.loads((out / "optimizer_explained.json").read_text()))
     risk_charts.physical_vs_virtual(phys, ch)
 
     pd.set_option("display.width", 200)
