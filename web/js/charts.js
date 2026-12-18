@@ -83,7 +83,7 @@ const Charts = (() => {
     return v.toLocaleString(undefined, { maximumFractionDigits: 3 });
   }
 
-  // Sequential light-to-navy blue ramp and a red-white-blue diverging ramp centred on $0 (trial palette).
+  // Sequential light-to-navy blue ramp and a red-white-blue diverging ramp centred on $0 (see docs/color_palette.md).
   const SEQ = [[0, "#f7f7f7"], [0.2, "#d1e5f0"], [0.45, "#92c5de"], [0.65, "#4393c3"], [0.85, "#2166ac"], [1, "#053061"]];
   function diverging(zmin, zmax) {
     const z0 = Math.max(0, Math.min(1, -zmin / (zmax - zmin)));

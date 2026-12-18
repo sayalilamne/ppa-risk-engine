@@ -5,9 +5,9 @@
   --body: #333;
   --mute: #6b6b6b;
   --line: #e4e1dd;
-  --accent: #db634c;      /* portfolio terracotta */
-  --accent-ink: #b8452f;  /* terracotta dark enough for small text */
-  /* Trial palette: red-to-blue diverging scale (#67001f to #053061) with the coral accent */
+  --accent: #db634c;      /* coral accent: your portfolio, focus */
+  --accent-ink: #b8452f;  /* coral ink, dark enough for small text */
+  /* Palette: red-to-blue diverging scale (#67001f to #053061) with the coral accent. See docs/color_palette.md */
   --violet: #4393c3;      /* mid blue */
   --violet-ink: #2166ac;  /* strong blue, dark enough for small text */
   --violet-wash: #eaf3f9; /* pale blue wash */
@@ -24,7 +24,7 @@
   --hairline: #eeeae5;
   --baseline: #8b857d;
   --font: "Inter Variable", Inter, system-ui, sans-serif;
-  /* Strategy and technology colors (validated categorical order: amber, teal, violet, plum, terracotta) */
+  /* Strategy and technology colors: crimson, blues, coral (see docs/color_palette.md) */
   --s-A: #8b857d;        /* market / floating: warm gray, context */
   --s-B: #b2182b;        /* solar: crimson */
   --s-C: #4393c3;        /* wind: mid blue */
