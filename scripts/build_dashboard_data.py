@@ -140,6 +140,7 @@ def main() -> None:
         "physical_vs_virtual": rr["physical_vs_virtual"],
         "shape_cost": rr["shape_cost"],
         "tornado_D": rr["tornado_D"],
+        "explain": json.loads((ROOT / "outputs/risk/optimizer_explained.json").read_text()),
         "strike_terms": rr["strike_terms"],
         "risk_inputs": rr["risk_inputs"],
         "clean_target": float(a["A53"]), "hourly_floor": float(a["A56"]),

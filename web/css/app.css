@@ -225,6 +225,15 @@ td.wrap, th.wrap { white-space: normal; text-align: left; }
 .prose h3 { font-size: 16px; margin-top: 10px; }
 .prose ul { padding-left: 20px; }
 .risk-list { padding-left: 18px; display: grid; gap: 10px; font-size: 14px; }
+
+/* ---------- Optimizer explanation ---------- */
+#why-card h3 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); margin: 22px 0 8px; }
+#why-card .why-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 32px); }
+#why-card .why-grid h3:first-child { margin-top: 6px; }
+#why-card .formula { font: 500 15px/1.5 var(--data); color: var(--ink); background: var(--paper, #f6f4f1); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; display: inline-block; }
+#why-card .why-note { font-size: 14px; margin: 0 0 6px; }
+#why-card td.wrap { min-width: 160px; white-space: normal; }
+@media (max-width: 760px) { #why-card .why-grid { grid-template-columns: minmax(0, 1fr); } }
 .plain { padding-left: 18px; display: grid; gap: 6px; margin-top: 10px; }
 .conventions p { margin-top: 10px; }
 .docs-card { margin-bottom: clamp(32px, 5vh, 48px); }

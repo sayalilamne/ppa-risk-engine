@@ -425,6 +425,7 @@ function renderSummary() {
   frontierChart();
   strategyTable();
   risksAndAsks();
+  renderWhy();
 }
 
 function frontierChart() {
@@ -441,7 +442,7 @@ function frontierChart() {
   const base = S.dash.results; // markers at base-case terms, matching the grid
   const strat = STRATS.map((k) => ({
     type: "scatter", mode: "markers+text", name: stratName(k), x: [base[k].risk.expected / 1e6], y: [base[k].risk.cvar95 / 1e6],
-    text: [k], textposition: "top right", textfont: { color: t.text, size: 12 },
+    text: [k], textposition: "top right", textfont: { color: t.text, size: 12 }, cliponaxis: false,
     marker: { color: t.s[k], size: 13, line: { color: t.surface, width: 2 } },
     hovertemplate: `${stratName(k)}<br>Expected $%{x:,.0f}M · CVaR $%{y:,.0f}M<extra></extra>`, showlegend: false,
   }));
@@ -475,6 +476,55 @@ function strategyTable() {
   let html = rows.map((k) => row(k, R[k], S.dash.presets[k])).join("");
   if (custom) html += row("Custom", S.result, S.inputs);
   $("#strategy-table").innerHTML = `<table><thead>${head}</thead><tbody>${html}</tbody></table>`;
+}
+
+function renderWhy() {
+  const k = S.target, e = (S.dash.explain || {})[k];
+  if (!e) { $("#why-card").style.display = "none"; return; }
+  const sel = e.selected;
+  const share = (r) => `${Math.round(r.solar_share * 100)} / ${Math.round(r.wind_share * 100)} / ${Math.round(r.swap_share * 100)}%`;
+  const sd = (v) => Math.abs(v) < 0.5e6 ? "±$0M" : `${v > 0 ? "+" : "−"}$${Math.round(Math.abs(v) / 1e6).toLocaleString()}M`;
+  const lam = e.lambda;
+  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  const cname = { "Minimum annual matching": "Annual matching target", "Minimum hourly CFE": "Hourly (24/7) matching floor",
+    "Maximum fixed-price share (solar + wind + swap)": "Fixed-price cap (solar + wind + swap)", "Solar share lower bound": "Solar share at zero",
+    "Wind share lower bound": "Wind share at zero", "Swap share lower bound": "Swap at zero", "Solar share upper bound": "Solar share at its maximum",
+    "Wind share upper bound": "Wind share at its maximum", "Swap share upper bound": "Swap at its maximum" };
+  const binding = e.constraints.filter((c) => c.binding).map((c) => {
+    const lim = `${c.sense === ">=" ? "≥" : "≤"} ${pct(c.limit)}`;
+    let txt = `<b>${cname[c.name] || c.name}</b> (${pct(c.value)}, limit ${lim}).`;
+    if (c.relax_one_step !== undefined) txt += ` Relaxing it 5 points would lower the objective by <span class="hi">${M(-c.relax_one_step)}</span>; tightening it 5 points would raise it by <span class="hi">${M(c.tighten_one_step)}</span>.`;
+    else if (c.name.startsWith("Solar share lower")) txt += " At these strikes the optimizer would hold less than zero solar if it could: solar adds cost and tail risk.";
+    else if (c.name.startsWith("Maximum fixed")) txt += " The optimizer wants more fixed-price cover than the cap allows.";
+    return `<li>${txt}</li>`;
+  }).join("");
+  const rname = (n) => n.replace(" (same constraints)", "").replace("Best score ignoring the clean-energy constraint", "Best with no clean target");
+  const rej = e.rejected.filter((r) => !r.name.startsWith("Lowest CVaR")).map((r) => `<tr><td class="wrap">${rname(r.name)}</td>
+    <td>${share(r)}</td><td>${M(r.expected)}</td><td>${M(r.cvar95)}</td><td>${sd(r.d_score)}</td><td class="wrap">${cap(r.why_rejected)}</td></tr>`).join("");
+  const mv = (m) => cap(m.replace("-", "−"));
+  const marg = e.marginal.map((r) => r.available
+    ? `<tr><td>${mv(r.move)}</td><td>${sd(r.d_expected)}</td><td>${sd(r.d_cvar95)}</td><td>${sd(r.d_score)}</td><td class="wrap">${cap(r.why_rejected)}</td></tr>`
+    : `<tr><td>${mv(r.move)}</td><td>–</td><td>–</td><td>–</td><td class="wrap">${cap(r.note)}</td></tr>`).join("");
+  $("#why-card").style.display = "";
+  $("#why-card").innerHTML = `<div class="card-head"><div><h2>Why the optimizer chose ${k}</h2><p class="sub">At the assumed (base-case) strikes. Every number is a 15-year present value across 2,000 futures.</p></div></div>
+    <div class="why-grid">
+      <div>
+        <h3>Objective</h3>
+        <p class="formula">minimize E[cost] + ${lam} × (CVaR 95 − E[cost])</p>
+        <p class="why-note">The CFO pays up to ${Math.round(lam * 100)} cents of expected cost to remove $1 of tail cost above the average. ${k} scores <span class="hi">${M(sel.score)}</span>, the lowest of the <span class="hi">${e.n_feasible.toLocaleString()}</span> mixes (of ${e.n_candidates.toLocaleString()} tried) that meet the clean-energy ${k === "D24" ? "constraints" : "constraint"}.</p>
+        <h3>Selected portfolio</h3>
+        <p class="why-note">Solar / wind / swap <span class="hi">${share(sel)}</span> of load: expected <span class="hi">${M(sel.expected)}</span>, CVaR 95 <span class="hi">${M(sel.cvar95)}</span>, <span class="hi">${pct(sel.annual_matching)}</span> annual and <span class="hi">${pct(sel.hourly_cfe)}</span> hourly matching.</p>
+      </div>
+      <div>
+        <h3>Binding constraints</h3>
+        <ul class="risk-list">${binding}</ul>
+      </div>
+    </div>
+    <h3>Rejected alternatives</h3>
+    <div class="table-wrap"><table><thead><tr><th>Alternative</th><th>Solar / wind / swap</th><th>Expected</th><th>CVaR 95</th><th>Objective vs ${k}</th><th class="wrap">Why rejected</th></tr></thead><tbody>${rej}</tbody></table></div>
+    <h3>Marginal change from ${k}, one step at a time</h3>
+    <div class="table-wrap"><table><thead><tr><th>Move</th><th>Expected</th><th>CVaR 95</th><th>Objective</th><th class="wrap">Result</th></tr></thead><tbody>${marg}</tbody></table></div>
+    <p class="why-note">No single feasible step lowers the objective, so ${k} is the best mix on the search grid. Full detail in <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/optimizer_explained.md" target="_blank" rel="noopener">optimizer_explained.md</a>.</p>`;
 }
 
 function risksAndAsks() {

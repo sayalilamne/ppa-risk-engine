@@ -8,6 +8,19 @@ This note explains how the reference-year dataset is built. Formulas for settlem
 - Every hourly series is indexed by the **UTC start of the hour**. UTC has no daylight-saving jumps, so the year always has exactly 8,760 rows. Local hour and month are derived only for reporting.
 - CAISO reports the hour by its start time in GMT. Open-Meteo reports each hourly average at the **end** of the hour, so weather timestamps are shifted back one hour before joining.
 
+**Timestamp and daylight-saving audit.** Checked against the raw CAISO files and re-tested on every run (`tests/test_regression.py`):
+
+| Check | Result |
+|---|---|
+| Rows in the model year | 8,760, unique, every step exactly one hour (no gaps, no repeats) |
+| Spring forward, Sun Mar 9 2025 | CAISO publishes 23 operating hours (OPR_HR 3 is skipped); the model has 23 local hours that day |
+| Fall back, Sun Nov 2 2025 | CAISO publishes 25 hours (the repeated 1 AM hour is OPR_HR 25 at 09:00 UTC); the model keeps both, as two distinct UTC hours |
+| Raw rows outside the model year | 2, dropped (the UTC window edges) |
+| Duplicate or missing price values | 0 and 0 |
+| Solar timing | Average output is centred at 11:51 local standard time, as expected for a tracker near 118° W, which confirms the one-hour weather shift |
+| Daily averages | The intra-day volatility driver groups hours by local calendar day, so the two clock-change days average 23 and 25 hours |
+| Load shape | The IT load's daily swing follows local clock time (people and traffic follow the clock); cooling follows the weather hour |
+
 ## 2. Prices
 
 - Source: CAISO OASIS `PRC_LMP`, day-ahead market, version 12, downloaded in 7-day windows by `scripts/fetch_caiso_prices.py`.
@@ -137,17 +150,32 @@ Run with `python scripts/run_risk.py`. It also re-runs step 2, so the step 2 out
 
 ## 1. Monte Carlo design
 
-The model simulates 2,000 paths (seed 42). Each path is one possible 15-year future. In each contract year, the 2025 hourly shape is transformed by five random drivers:
+The model simulates 2,000 paths with a fixed seed (42), so every run gives identical numbers. Each path is one possible 15-year future (2027 to 2041). In each contract year the observed 2025 hourly shape is transformed by five random drivers. The hourly co-movement of price, solar, wind and load inside a year is the real 2025 pattern; the drivers move whole years.
 
-| Driver | Formula | Default |
+**Distributions.** ε denotes an independent standard normal draw.
+
+| Driver | Distribution | Parameter (register id) | Drawn | Mean | How it enters |
+|---|---|---|---|---|---|
+| Price level Z | Lognormal random walk: log Z_y = Σ (σ ε_j − σ²/2) over the years since 2025 | σ = 0.15 a year (A45) | per path, per year | 1 (a martingale) | Hub and load prices × S, where S = escalation factor × Z |
+| Intra-day swing v | Lognormal, log v = 0.25 ε − 0.25²/2 | 0.25 (A46) | per path, per year | 1 | P = S × (day average + v × (P_2025 − day average)) |
+| Capture erosion e | e_y = min(r × y, 50%), r ~ Uniform(0, 3%) | 3% max, 50% cap (A47) | r once per path | 22.5% of the mean price by year 15 | Subtract S × mean hub × e_y × solar shape (solar shape = 2025 solar output / its peak) |
+| Basis multiplier b | Lognormal, log b = 0.40 ε − 0.40²/2 | 0.40 (A48) | per path, per year | 1 | P_load = P_hub + S × b × basis_2025 |
+| Solar volume | Normal, 1 + 0.04 ε, floored at 0 | 4% (A49) | per path, per year | 1 | Scales the year's solar output |
+| Wind volume | Normal, 1 + 0.10 ε_w, floored at 0 | 10% (A50) | per path, per year | 1 | Scales the year's wind output; P90 is 13% below P50 |
+
+Contract year 1 (2027) already carries three annual price shocks (2025 to 2027), so its log price level has a standard deviation of 0.26. By year 15 it is 0.62: the 5th to 95th percentile of the price multiplier in 2041 is 0.45 to 3.4 times the 2025 level (escalation included).
+
+**Correlations.**
+
+| Pair | Correlation | Why |
 |---|---|---|
-| Price level | Z_y = Z_(y-1) x exp(sigma x eps - sigma^2 / 2), starting in 2025; S = escalation factor x Z | sigma = 15% a year |
-| Intra-day volatility | P = S x (day average + v x (P_2025 - day average)) | log sd of v = 0.25 |
-| Capture-price erosion | Subtract S x mean price x e_y x solar shape, with e_y = min(r x y, 50%) and r drawn from 0 to 3% a year per path | Midday prices sink as more solar is built |
-| Basis | P_load = P_hub + S x b x basis_2025 | log sd of b = 0.40 |
-| Volume | Solar output x (1 + 0.04 eps), wind output x (1 + 0.10 eps). Wind eps is correlated -0.3 with the price shock | Wind P90 is about 13% below P50 |
+| Wind volume and that year's price shock | −0.30 (A51), built as ε_w = ρ ε_price + √(1 − ρ²) ε_independent | Calm years tend to be expensive years (less cheap wind on the system) |
+| All other driver pairs | 0 (independent draws) | No strong evidence for a sign; kept simple and stated |
+| Price, solar, wind and load within a year, hour by hour | As observed in 2025 | Same calendar year for prices and weather, so the duck curve and the solar-price link are real, not assumed |
 
-Every random multiplier has a mean of 1, so the average path stays close to the step 2 base case. The spread is the risk.
+Tests check the correlation is reproduced for several input values (−0.6 to 0.4), that changing it moves only the dependence and not the marginal distributions, and that the lowest-wind decile of path-years has higher-than-average price shocks (`tests/test_reconciliation.py`).
+
+**What is not mean-preserving.** Capture erosion only ever lowers midday prices. It reduces the average hub price by about 7% by year 15 and lowers solar's value most. It is the one driver with a deliberate direction, because more solar on the grid is the expected future, not a risk around a central case.
 
 ## 2. Why it is fast: the aggregate shortcut
 
@@ -155,7 +183,7 @@ Settlement is linear in contract size and output. So for each path and year, the
 
 cost = grid - sum_i MW_i x volume_i x degradation_i x (R_i - K_i x G_i) - Q x (sum of P_hub - K_swap x hours)
 
-A test checks this shortcut against settling every hour directly, path by path, for all three negative-price rules. The two agree to the dollar. This shortcut is what lets the optimizer score about 1,300 mixes across 2,000 paths in seconds.
+A test checks this shortcut against settling every hour directly, path by path, for all three negative-price rules. The two agree to the dollar. This shortcut is what lets the optimizer score all 1,091 mixes across 2,000 paths in a few seconds.
 
 ## 3. Risk metrics
 
@@ -177,6 +205,12 @@ physical cost = grid - sum_i MW_i x volume_i x degradation_i x (R_load,i - K_i x
 
 So physical delivery removes basis on matched energy, but gives some back on surplus hours. A test checks this against the hourly physical PPA formula from step 2.
 
+**Reconciliation.** Hour by hour the two structures differ by exactly the basis on matched energy:
+
+    virtual cost − physical cost = min(load, generation) × (P_load − P_hub)
+
+In shortfall hours the buyer pays the strike for every generated MWh either way and buys the rest at the load price; in surplus hours the excess is sold at the hub under both. The only difference is which price the matched MWh is valued at. `tests/test_reconciliation.py` checks this identity hourly and through the simulation engine, path by path. Over 2025 basis averaged +$2.19/MWh (the load zone above the hub), which is why physical is $17M to $27M cheaper in PV.
+
 ## 5. Risk attribution
 
 The model re-runs the simulation with only one driver switched on at a time and reports the standard deviation of PV cost:
@@ -194,35 +228,68 @@ A virtual hedge settles at the hub, so it does **not** reduce basis risk. Basis 
 
 ## 6. Optimizer
 
-The optimizer runs a grid search over solar share (0 to 60%), wind share (0 to 60%) and block swap (0 to 80% of average load), in 5% and 10% steps. Total fixed-price share is capped at 120% of load.
+**Decision variables.** Solar VPPA share and wind VPPA share (each 0 to 60% of annual consumption, 5% steps) and a flat block swap (0 to 80% of average load, 10% steps). Total fixed-price share is capped at 120% of load. That gives 1,091 candidate mixes, each scored on all 2,000 paths.
 
-| Objective | Picks |
-|---|---|
-| min_cost | Lowest expected PV cost |
-| min_risk | Lowest CVaR 95 |
-| balanced | Lowest E[cost] + lambda x (CVaR 95 - E[cost]), lambda = 0.5 |
+**Objective.** The balanced objective minimizes
 
-All three objectives must meet the clean-energy constraint of at least 50% annual matching. A second run also requires at least 60% hourly CFE, to show what 24/7 ambitions cost. The search is repeated at **market-value strikes** (the break-even strikes and a fair swap strike). This separates the price of the premium from the risk structure itself.
+    E[PV cost] + λ × (CVaR95[PV cost] − E[PV cost]),   λ = 0.5 (A54)
 
-Strategy D is the balanced pick at the assumed strikes. It is written back to the assumptions register (A38 to A40).
+The bracket is the tail premium: how much worse the worst 5% is than the average. λ = 0.5 means the CFO will pay up to 50 cents of expected cost to remove $1 of that tail. Two other objectives are reported for comparison: min_cost (lowest expected cost) and min_risk (lowest CVaR 95).
 
-Strategy **D24** (the 24/7 variant) is the balanced pick that also meets the 60% hourly CFE floor (A56). It is written to A57 to A59 and runs through the same finance, Excel and risk outputs as A to D, so the dashboard can show both clean-energy targets side by side.
+**Constraints.** At least 50% annual matching (A53), solar + wind + swap at most 120% of load (A55), and the grid bounds above. The 24/7 run adds at least 60% hourly CFE (A56). The search is repeated at **market-value strikes** (the break-even strikes and a fair swap strike), which separates the strike premium from the hedge structure.
+
+Strategy D is the balanced pick at the assumed strikes, written back to A38 to A40. Strategy **D24** is the balanced pick that also meets the 60% hourly floor, written to A57 to A59. Both run through the same finance, Excel and risk outputs as A to C.
 
 | | D (50% annual) | D24 (60% hourly) |
 |---|---|---|
 | Mix (solar / wind / swap) | 0% / 50% / 60% | 30% / 40% / 50% |
 | Expected PV cost | $883M | $1,036M |
 | CVaR 95 | $912M | $1,090M |
+| Objective value | $898M | $1,063M |
 | Hedge effectiveness | 95% | 93% |
 | Annual / hourly matching | 50% / 40% | 70% / 60% |
 
 The 24/7 target costs about $152M more in PV at the assumed strikes. At market-value strikes the same step up costs only about $8M, so most of the gap is the strike premium, not the 24/7 target itself.
 
-## 7. Sensitivity
+### How the optimizer explains its pick
+
+`optimizer.explain()` turns the grid into a reasoned answer, written to `outputs/risk/optimizer_explained.json`, [docs/optimizer_explained.md](optimizer_explained.md) and the dashboard's Risk analysis page.
+
+**Binding constraints and their shadow prices** (objective change when the target moves one 5-point step):
+
+| Strategy | Binding constraint | Relax one step | Tighten one step | Reading |
+|---|---|---|---|---|
+| D | Annual matching ≥ 50% | −$25M | +$17M | The clean target is what pushes cost up; each point is worth about $3M to $5M of objective |
+| D | Solar share ≥ 0% | n/a | n/a | The optimizer would hold less than zero solar if it could: at a $55 strike solar adds cost and tail risk |
+| D24 | Hourly CFE ≥ 60% | −$63M | +$80M | The 24/7 floor is expensive at the margin; the next 5 points cost $80M |
+| D24 | Fixed-price share ≤ 120% | n/a | n/a | It wants more hedge than the cap allows |
+
+**Rejected alternatives for D** (objective relative to D, lower is better):
+
+| Alternative | Mix (solar / wind / swap) | Expected | CVaR 95 | Objective | Why rejected |
+|---|---|---|---|---|---|
+| A: 100% market | 0 / 0 / 0 | $659M | $1,413M | +$138M | Misses the 50% clean target |
+| B: solar VPPA | 60 / 0 / 0 | $1,052M | $1,674M | +$465M | Worse on both cost and risk |
+| C: solar + wind | 35 / 35 / 0 | $1,037M | $1,464M | +$352M | Worse on both cost and risk |
+| Lowest expected cost | 0 / 50 / 0 | $871M | $1,269M | +$172M | $13M cheaper on average, $357M worse in the worst 5% |
+| Best with no clean target | 0 / 0 / 80 | $676M | $861M | −$129M | Misses the clean target: this gap is the price of the 50% goal |
+| Runner-up | 0 / 50 / 50 | $881M | $928M | +$7M | $2M cheaper on average, $16M worse in the worst 5% |
+
+**Marginal improvement from D** (one grid step): +5% solar costs $35M of objective; +5% wind $29M; ±10% swap $7M to $17M; −5% wind would save $25M but breaks the clean target. No feasible single step improves the objective, which is what a local optimum on the grid means.
+
+## 7. Benchmarks and edge cases
+
+Beyond the strategies themselves, the tests price simple benchmarks independently and check the optimizer against them:
+
+- Market only, solar only, wind only, 50/50 solar and wind, swap only and a solar + swap mix: the optimizer's pick must score no worse than any benchmark that meets the same constraint.
+- The pick is re-priced from scratch, hour by hour and path by path without the aggregate shortcut; expected cost and CVaR match to 1e-9.
+- Edge cases: a zero-volume PPA or swap settles nothing; a zero-generation asset earns no settlement and no clean-energy credit; strategy A's cost equals load × load-zone price exactly; a flat load fully covered by a flat swap with zero basis costs exactly the strike at any price level.
+
+## 8. Sensitivity
 
 The tornado chart moves one input at a time on strategy D's base-case PV cost: strikes, escalation, discount rate, price level and output.
 
-## 8. Limitations
+## 9. Limitations
 
 - The drivers are stylized and calibrated by judgment, not fitted to a long price history. Results show how the strategies rank and why, not precise probabilities.
 - There is one load shape, and load growth carries no risk.

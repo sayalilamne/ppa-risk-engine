@@ -1,4 +1,4 @@
-# Requirements: Module 2, Data Center Power Procurement & Risk Engine
+# Requirements: Power Procurement & PPA Risk Engine
 
 **Deliverable:** an interactive procurement strategy and risk optimization engine.
 
@@ -196,7 +196,7 @@ Prices, weather and generation all use the **same calendar year (2025)**, so cor
 
 The dashboard should feel like a polished consumer product, inspired by Google's Material Design and Apple's Human Interface Guidelines. It takes their principles, not their logos, fonts or brand assets.
 
-- **Layout:** card-based, generous white space, one clear headline number per card, a simple left or top navigation for the seven pages.
+- **Layout:** card-based, generous white space, one clear headline number per card, a simple top navigation for the pages (a how-to page plus seven analysis pages).
 - **Typography:** a clean system font stack (system-ui, which renders as SF Pro on Apple devices and Roboto on Android, falling back to Inter), with a clear size hierarchy.
 - **Color:** a calm neutral base with a small, colorblind-safe accent palette. One fixed color per strategy everywhere. Light and dark mode.
 - **Charts:** thin lines, rounded bars, direct labels, hover tooltips, no chart junk. The cost-vs-risk frontier is the hero chart.

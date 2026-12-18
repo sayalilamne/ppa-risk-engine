@@ -7,3 +7,8 @@ requires-python = ">=3.11"
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+filterwarnings = [
+    # Some BLAS builds (NumPy 2.x on macOS Accelerate) raise spurious floating-point flags in
+    # matmul even on finite inputs; tests/test_reconciliation.py checks the results are finite.
+    "ignore:.*encountered in matmul:RuntimeWarning",
+]
