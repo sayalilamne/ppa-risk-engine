@@ -245,6 +245,8 @@ function markPast() {
     document.documentElement.style.scrollPaddingTop = `${H + 16}px`;
     $$(".page.active .card").forEach((c) => {
       if (c.parentElement.closest(".card")) return;
+      // Panels with controls (sliders, toggles) never fade: they stay fully readable while in use.
+      if (c.classList.contains("sticky") || c.querySelector("input, .seg")) { c.classList.remove("past"); return; }
       const r = c.getBoundingClientRect();
       c.classList.toggle("past", H - r.top > Math.min(r.height * 0.4, 220));
     });
