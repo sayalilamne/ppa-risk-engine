@@ -34,7 +34,7 @@ def tornado(df: pd.DataFrame, p: Portfolio, f: FinanceInputs) -> pd.DataFrame:
         ("Market escalation +/- 1 pt", lambda s: (df, p, replace(f, price_escalation=f.price_escalation + 0.01 * s))),
         ("Discount rate +/- 1 pt", lambda s: (df, p, replace(f, discount_rate=f.discount_rate + 0.01 * s))),
         ("Price level +/- 20%", lambda s: (df, p, f, 1 + 0.2 * s)),
-        ("Wind output +/- 10% (P50 to P90)", lambda s: (_rescale_gen(df, "wind", 1 + 0.1 * s), p, f)),
+        ("Wind output +/- 10% (P50 vs P90-like)", lambda s: (_rescale_gen(df, "wind", 1 + 0.1 * s), p, f)),
         ("Solar output +/- 5%", lambda s: (_rescale_gen(df, "solar", 1 + 0.05 * s), p, f)),
     ]
     rows = []

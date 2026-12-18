@@ -276,7 +276,7 @@
    "swing": 96441156.99146879
   },
   {
-   "input": "Wind output +/- 10% (P50 to P90)",
+   "input": "Wind output +/- 10% (P50 vs P90-like)",
    "low_case": -20901395.214463115,
    "high_case": 20901395.214462996,
    "swing": 41802790.42892611
