@@ -62,7 +62,7 @@ Three projects, one story: **what to build, how to buy it, and how the seller fi
 
 **How the layers connect:**
 
-- **Layer 1 to 2:** the BYOG tool's chosen region (CAISO), technologies (solar, wind) and PPA preference (virtual or physical) become this module's default strategy settings. The dashboard links back to BYOG.
+- **Layer 1 to 2:** both models describe the same campus. BYOG's default is 175 MW of IT load in CAISO, about 245 MW at the meter at PUE 1.4; this module calls it 250 MW because it uses the hourly peak. BYOG's region (CAISO), technologies (solar, wind) and PPA preference (virtual or physical) become this module's default strategy settings. The dashboard links back to BYOG.
 - **Layer 2 to 3:** the two models meet at the **PPA strike price**. The developer model gives the *lowest* strike the project can accept (the price that hits its target equity IRR and debt coverage). This module gives the *highest* strike worth paying (the break-even strike plus the value the buyer puts on certainty and RECs). The gap between them is the **negotiation zone**, and a dashboard panel will show it once layer 3 exists.
 - **Shared contract terms:** term, strike, escalation, pay-as-produced vs fixed volume, share of output contracted and REC/certificate treatment use the same names in both models, so a contract can be passed between them as one JSON record.
 

@@ -1,6 +1,6 @@
-# Power Procurement & PPA Risk Engine
+# Data Center Power Procurement & PPA Risk Engine
 
-[![Power Procurement & PPA Risk Engine: the executive summary of the live dashboard](docs/cover.png)](https://sayalilamne.com/ppa-risk-engine/)
+[![Data Center Power Procurement & PPA Risk Engine: the executive summary of the live dashboard](docs/cover.png)](https://sayalilamne.com/ppa-risk-engine/)
 
 **[Open the live dashboard](https://sayalilamne.com/ppa-risk-engine/)** · [Case study](docs/case_study.md) · [Methodology](docs/methodology.md) · [Excel model](outputs/finance/ppa_financial_model.xlsx)
 
