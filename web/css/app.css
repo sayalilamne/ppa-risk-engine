@@ -99,8 +99,6 @@ main { padding: clamp(24px, 4vh, 44px) 0 64px; }
 .page { display: none; }
 .page.active { display: block; animation: cine 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 .page-head { position: relative; z-index: 6; margin-bottom: clamp(28px, 4.5vh, 44px); }
-/* The page name repeats the menu, so it steps back to gray */
-.page-head .eyebrow { color: var(--mute); }
 .eyebrow { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--accent-ink); margin-bottom: 8px; }
 .page-title { font-size: clamp(32px, 3.6vw, 54px); line-height: 1.04; max-width: 17em; text-wrap: balance; }
 .page-head p { margin-top: 14px; font-size: 15px; max-width: 44em; }
