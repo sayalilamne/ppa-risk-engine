@@ -44,7 +44,7 @@
     <!-- ================= 0. OVERVIEW ================= -->
     <section class="page" id="page-overview" aria-labelledby="h-overview">
       <div class="grid g-3 ov-grid">
-        <div class="card ov"><div class="ov-head"><i data-ico="problem" data-badge></i><small>The problem</small></div><div class="num">$1,413M</div><p>The worst-5% average 15-year bill if the campus buys all its power from the hourly market, against $659M expected. CAISO prices swing hard: 976 negative-price hours in 2025, and a solar MWh earned only 41% of the average price.</p></div>
+        <div class="card ov"><div class="ov-head"><i data-ico="problem" data-badge></i><small>The problem</small></div><div class="num">$1,413M</div><p>The worst-5% average 15-year cost (present value) if the campus buys all its power from the hourly market, against $659M expected. CAISO prices swing hard: 976 negative-price hours in 2025, and a solar MWh earned only 41% of the average price.</p></div>
         <div class="card ov"><div class="ov-head"><i data-ico="target" data-badge></i><small>The target</small></div><div class="num">50% clean</div><p>Match at least half of annual use with clean energy (60% hour by hour for a 24/7 goal) and make the 15-year budget predictable, without overpaying for the hedge.</p></div>
         <div class="card ov"><div class="ov-head"><i data-ico="answer" data-badge></i><small>The solution</small></div><div class="num">$1,413M → $912M</div><p>A <span class="hi">371 MW</span> wind VPPA plus a <span class="hi">125 MW</span> fixed-price block swap cuts the worst-5% cost by <span class="hi">$501M</span> and removes 95% of price risk. It costs $224M more on average, almost all from the assumed strike: about $9M at market-value strikes.</p></div>
       </div>
@@ -323,8 +323,8 @@
           <thead><tr><th>Strategy</th><th class="wrap">What it is</th><th>Expected</th><th>CVaR 95</th><th>Clean, annual / hourly</th><th class="wrap">Main trade-off</th></tr></thead>
           <tbody>
             <tr><td><b>A. Business as usual</b></td><td class="wrap">Buy every MWh at the hourly price</td><td>$659M</td><td>$1,413M</td><td>0% / 0%</td><td class="wrap">Cheapest on average, fully exposed to price spikes</td></tr>
-            <tr><td><b>B. Fixed-price solar</b></td><td class="wrap">388 MW solar VPPA, 60% of load</td><td>$1,052M</td><td>$1,674M</td><td>60% / 43%</td><td class="wrap">Solar settles when prices are lowest, so it hedges only 18% of price risk</td></tr>
-            <tr><td><b>C. Diversified</b></td><td class="wrap">226 MW solar and 260 MW wind VPPAs, 70% of load</td><td>$1,037M</td><td>$1,464M</td><td>70% / 62%</td><td class="wrap">More clean energy, but floating evening hours keep 56% of the risk</td></tr>
+            <tr><td><b>B. Fixed-price solar</b></td><td class="wrap">388 MW solar VPPA, 60% of load</td><td>$1,052M</td><td>$1,674M</td><td>60% / 43%</td><td class="wrap">Solar produces when prices are lowest and leaves evening hours exposed: only 18% of price risk removed</td></tr>
+            <tr><td><b>C. Diversified</b></td><td class="wrap">226 MW solar and 260 MW wind VPPAs, 70% of load</td><td>$1,037M</td><td>$1,464M</td><td>70% / 62%</td><td class="wrap">More clean energy, but with no fixed-price block 56% of price risk remains</td></tr>
             <tr class="pick"><td><b>D. Risk-optimized</b></td><td class="wrap">371 MW wind VPPA and a 125 MW fixed-price block swap</td><td>$883M</td><td>$912M</td><td>50% / 40%</td><td class="wrap">Lowest downside; over-hedged in windy hours</td></tr>
             <tr><td><b>D24. Risk-optimized 24/7</b></td><td class="wrap">194 MW solar and 297 MW wind VPPAs and a 104 MW swap</td><td>$1,036M</td><td>$1,090M</td><td>70% / 60%</td><td class="wrap">Meets the 24/7 floor for $152M more than D</td></tr>
           </tbody>
@@ -337,7 +337,7 @@
         <ul class="plain">
           <li><b>Strike vs break-even.</b> The assumed $65/MWh wind strike is $26 above its $39 break-even, and each $10/MWh is about $80M of 15-year cost. Benchmark every offer before signing.</li>
           <li><b>Low-price years.</b> If prices stay 30% below forecast, D costs $891M against $467M for market purchases, and the market is cheaper in 83% of futures. Report the hedge as insurance, not savings.</li>
-          <li><b>Wind output and basis.</b> Track actual wind output against P50, and the SP15-to-SCE price spread (+$2.19/MWh in 2025). Physical delivery or a basis swap removes the spread.</li>
+          <li><b>Wind output and basis.</b> Track actual wind output against P50, and the SP15-to-SCE price spread (+$2.19/MWh in 2025). Physical delivery removes it on matched hours ($17M for D); a hub-to-load basis swap covers the rest.</li>
           <li><b>What the model leaves out.</b> Counterparty credit, collateral, project delays and CAISO rule changes. Cover them with credit limits and change-in-law clauses.</li>
         </ul>
       </div>
