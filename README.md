@@ -116,7 +116,7 @@ The Excel workbook was also recalculated independently in LibreOffice and matche
 
 ## 9. Live demo
 
-**[sayalilamne.com/ppa-risk-engine](https://sayalilamne.com/ppa-risk-engine/)**: eight pages from a how-to guide through the executive summary, market intelligence, a PPA contract builder, a portfolio simulator, risk analysis, hourly clean-energy matching and sources. Change any strike, share, negative-price rule or discount rate and every page re-prices across all 2,000 futures.
+**[sayalilamne.com/ppa-risk-engine](https://sayalilamne.com/ppa-risk-engine/)**: nine pages from an overview (problem, target and solution) through the executive summary, market intelligence, a PPA contract builder, a portfolio simulator, risk analysis, hourly clean-energy matching, a recommendation and delivery plan (decision memo, options, owners and timelines) and sources. Change any strike, share, negative-price rule or discount rate and every page re-prices across all 2,000 futures.
 
 To run locally:
 

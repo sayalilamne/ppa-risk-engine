@@ -302,3 +302,45 @@ td.wrap, th.wrap { white-space: normal; text-align: left; }
 
 /* Text that reports results uses Inter regular, like the chart notes, so it is easy to read; descriptive text stays light Raleway */
 #page-summary .card, #reco, #key-risks, #contract-asks, #market-notes, #page-risk .card, #page-hourly .card { font-family: var(--data); font-weight: 400; font-size: 14px; line-height: 1.6; color: #5c5c5c; }
+
+/* Tagline: say what the tool is and who it is for, in the same weight as the grid-battery-dispatch dashboard */
+.hero .lede b { font-weight: 600; color: var(--ink); }
+
+/* Section icons: small grey line icons beside key titles (same set as the grid-battery-dispatch dashboard) */
+.ico { width: 1.05em; height: 1.05em; vertical-align: -0.14em; margin-right: 0.42em; color: #6f6b66; flex: none; }
+.card h2 .ico { width: 20px; height: 20px; vertical-align: -4px; margin-right: 8px; }
+.tile .label .ico { width: 21px; height: 21px; margin-right: 2px; }
+.ico-badge { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #f3f1ed; border: 1px solid var(--hairline); color: #55524e; flex: none; }
+.ico-badge .ico { width: 20px; height: 20px; margin: 0; vertical-align: 0; color: inherit; }
+
+/* Overview: problem, target, solution */
+.ov-grid { margin-bottom: clamp(18px, 2.4vw, 28px); }
+.ov-head { display: flex; align-items: center; gap: 10px; }
+.card.ov small { font: 600 12.5px var(--data); letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+.card.ov .num { font-weight: 700; font-size: clamp(28px, 2.6vw, 40px); line-height: 1.1; letter-spacing: -0.02em; color: var(--accent-ink); margin: 8px 0 12px; white-space: nowrap; font-feature-settings: "lnum", "tnum"; }
+.card.ov p { font-size: 14px; }
+
+/* Recommendation & delivery */
+#page-delivery .card { font-family: var(--data); font-weight: 400; font-size: 14px; line-height: 1.6; color: #5c5c5c; }
+#page-delivery .card + .card { margin-top: clamp(18px, 2.4vw, 28px); }
+.memo h3 { font-family: var(--text-font); font-weight: 600; font-size: 18px; line-height: 1.3; color: var(--ink); display: flex; align-items: center; margin: 0; }
+.memo h3 .ico { width: 20px; height: 20px; margin-right: 10px; }
+.memo .sub { margin: 6px 0 10px; }
+.memo-dl { display: grid; grid-template-columns: 9em 1fr; gap: 10px 24px; margin: 16px 0 0; }
+.memo-dl dt { font: 600 13px/1.6 var(--data); color: var(--mute); }
+.memo-dl dd { margin: 0; }
+.memo b { color: var(--ink); font-weight: 600; }
+.gap-sm { margin-top: 26px !important; }
+.rec { margin-top: 24px; padding: 18px 20px; border-radius: 10px; background: var(--violet-wash); }
+.rec p { margin-top: 8px; }
+.opts { min-width: 820px; }
+.opts tr.pick td { background: var(--violet-wash); }
+.opts td:first-child { padding-left: 8px; }
+.opts th:first-child { padding-left: 8px; }
+.owners { min-width: 860px; }
+.owners td { text-align: left; }
+@media (max-width: 760px) { .memo-dl { grid-template-columns: 1fr; gap: 2px 0; } .memo-dl dd { margin-bottom: 10px; } }
+/* KPI tiles with an icon: the icon sits inline before the label, like the reference project's KPIs */
+.tile.has-ico .label { display: block; }
+.tile.has-ico .label .info { margin-left: 6px; vertical-align: 1px; }
+.tile.has-ico .label .ico { vertical-align: -5px; margin-right: 7px; }

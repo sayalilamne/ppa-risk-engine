@@ -13,7 +13,7 @@ const S = {
   presetKey: "",
   target: "D",
   month: 7,
-  page: "instructions",
+  page: "overview",
   dirty: new Set(),
 };
 
@@ -41,8 +41,38 @@ const SLIDERS = {
   discount_rate: { label: "Discount rate", min: 0.04, max: 0.12, step: 0.0025, fmt: (v) => pct(v, 2), tip: "Buyer's cost of capital used for present value: DF(y) = 1 / (1 + r)^y." },
 };
 
+// ------------------------------------------------------------------ icons
+// Small grey line icons (24 grid, 1.7 strokes, round ends) that mark the key sections so a reader can scan.
+// Same set and style as the grid-battery-dispatch dashboard. Decorative: each sits beside a text label.
+const ICONS = {
+  problem: '<path d="M12 3.5 2.6 19.8h18.8z"/><path d="M12 9.5v4.8"/><path d="M12 17.2h.01"/>',
+  target: '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
+  answer: '<path d="M9.3 18h5.4M10.2 21h3.6"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1 1.3 1 2.1v.2h5.4v-.2c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3z"/>',
+  memo: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 16.8h4"/>',
+  options: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+  recommend: '<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.7L16.2 9.6"/>',
+  risk: '<path d="M2.2 12S5.7 5.5 12 5.5 21.8 12 21.8 12 18.3 18.5 12 18.5 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="3"/>',
+  watch: '<path d="M2.2 12S5.7 5.5 12 5.5 21.8 12 21.8 12 18.3 18.5 12 18.5 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="3"/>',
+  owners: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20.5c0-3.4 2.8-6.1 6.2-6.1s6.2 2.7 6.2 6.1"/><path d="M16 4.7a3.4 3.4 0 0 1 0 6.6M21.2 20.5c0-2.8-1.8-5.1-4.4-5.9"/>',
+  negotiate: '<path d="M4 20.5h16"/><path d="M14.6 4.4l3 3L8.2 16.8H5.2v-3z"/>',
+  cost: '<rect x="2.5" y="6" width="19" height="12" rx="2.2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.6v4.8M18 9.6v4.8"/>',
+  downside: '<path d="M3 6.5l6 6 4-4 8 8"/><path d="M15 16.5h6v-6"/>',
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="m8.8 12.2 2.3 2.3 4.2-4.4"/>',
+  tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.4 1.4 0 0 1 0 2l-7.1 7.1a1.4 1.4 0 0 1-2 0z"/><circle cx="8.3" cy="8.3" r="1.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.8"/><path d="M12 7.2V12l3.2 2"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+};
+function ico(name, badge = false) {
+  const svg = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ""}</svg>`;
+  return badge ? `<span class="ico-badge" aria-hidden="true">${svg}</span>` : svg;
+}
+function hydrateIcons(root = document) {
+  $$("[data-ico]", root).forEach((el) => { el.outerHTML = ico(el.dataset.ico, el.hasAttribute("data-badge")); });
+}
+
 // ------------------------------------------------------------------ boot
 document.addEventListener("DOMContentLoaded", async () => {
+  hydrateIcons();
   S.dash = await (await fetch("web/data/dashboard.json")).json();
   S.inputs = { ...S.dash.defaults };
   S.result = S.dash.results.D;
@@ -202,21 +232,23 @@ function bindUI() {
 // Sections in reading order. The full title wraps onto two lines when space is tight;
 // short and tiny are only for narrow screens.
 const STOPS = [
-  { id: "instructions", label: "Instructions (How to use)", short: "How to use", tiny: "How to" },
-  { id: "summary", label: "Executive summary", short: "Summary", tiny: "Summary" },
+  { id: "overview", label: "Overview (Problem, target, & solution)", short: "Overview", tiny: "Intro" },
+  { id: "summary", label: "Executive summary", short: "Summary", tiny: "Exec" },
   { id: "market", label: "Market intelligence assumptions", short: "Market", tiny: "Market" },
   { id: "contracts", label: "PPA contract builder", short: "Contracts", tiny: "PPAs" },
   { id: "portfolio", label: "Portfolio simulator", short: "Portfolio", tiny: "Mix" },
   { id: "risk", label: "Risk analysis results", short: "Risk", tiny: "Risk" },
   { id: "hourly", label: "Hourly energy analysis results", short: "Hourly", tiny: "Hourly" },
+  { id: "delivery", label: "Recommendation & delivery", short: "Delivery", tiny: "Plan" },
   { id: "method", label: "Methodology & sources", short: "Method", tiny: "Method" },
 ];
 
 function route() {
-  const page = (location.hash || "#instructions").slice(1);
-  S.page = $(`#page-${page}`) ? page : "instructions";
-  document.body.classList.toggle("full", S.page !== "instructions");
-  $("#lift").inert = S.page !== "instructions";
+  let page = (location.hash || "#overview").slice(1);
+  if (page === "instructions") page = "overview"; // old links
+  S.page = $(`#page-${page}`) ? page : "overview";
+  document.body.classList.toggle("full", S.page !== "overview");
+  $("#lift").inert = S.page !== "overview";
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === `page-${S.page}`));
   drawSteps();
   pageNav();
@@ -248,7 +280,8 @@ function markPast() {
       // Panels with controls (sliders, toggles) never fade: they stay fully readable while in use.
       if (c.classList.contains("sticky") || c.querySelector("input, .seg")) { c.classList.remove("past"); return; }
       const r = c.getBoundingClientRect();
-      c.classList.toggle("past", H - r.top > Math.min(r.height * 0.4, 220));
+      // A tall card (a memo, a long table) stays readable until less than half a screen of it is left.
+      c.classList.toggle("past", H - r.top > Math.min(r.height * 0.4, 220) && r.bottom - H < window.innerHeight * 0.5);
     });
   });
 }
@@ -290,7 +323,7 @@ function drawSteps() {
       + STOPS.slice(1).map((_, i) => `<path d="M${(at(i) + at(i + 1)) / 2 - 3},${LY - 5}l5,5l-5,5"></path>`).join("")
       + STOPS.map((_, i) => `<circle cx="${at(i)}" cy="${LY}" r="${narrow ? 7.5 : DOT}"></circle>`).join("")
       + "</svg>"
-      + STOPS.map((s, i) => `<button style="left:${at(i)}px;max-width:${Math.floor(w / n) - 6}px" data-i="${i}" aria-label="${s.label}">${w / n < 64 ? s.tiny : w / n < 80 ? s.short : s.label}</button>`).join("");
+      + STOPS.map((s, i) => `<button style="left:${at(i)}px;max-width:${Math.floor(w / n) - 6}px" data-i="${i}" aria-label="${s.label}">${w / n < 64 ? s.tiny : w / n < 118 ? s.short : s.label}</button>`).join("");
     $$("button", box).forEach((b) => {
       const i = +b.dataset.i;
       b.addEventListener("click", () => { steps.over = null; location.hash = `#${STOPS[i].id}`; });
@@ -332,13 +365,13 @@ function pageNav() {
   const i = STOPS.findIndex((s) => s.id === S.page);
   const prev = STOPS[i - 1], next = STOPS[i + 1];
   const nav = $("#page-nav");
-  if (S.page === "instructions") { nav.innerHTML = ""; return; }
+  if (S.page === "overview") { nav.innerHTML = ""; return; }
   nav.innerHTML = (prev ? `<button class="btn" data-go="${prev.id}" aria-label="Back to ${prev.label}"><span aria-hidden="true">←</span> ${prev.short}</button>` : "<span></span>")
     + (next ? `<button class="btn primary" data-go="${next.id}" aria-label="Next: ${next.label}">${next.label} <span aria-hidden="true">→</span></button>` : "");
 }
 
 const RENDER = {
-  instructions: () => {}, summary: () => renderSummary(), market: () => renderMarket(), contracts: () => renderContracts(),
+  overview: () => {}, delivery: () => {}, summary: () => renderSummary(), market: () => renderMarket(), contracts: () => renderContracts(),
   portfolio: () => renderPortfolio(), risk: () => renderRisk(), hourly: () => renderHourly(), method: () => renderMethod(),
 };
 
@@ -354,9 +387,9 @@ function renderPage(p) {
 }
 
 // ------------------------------------------------------------------ shared pieces
-function tile(label, value, delta = "", tip = "") {
+function tile(label, value, delta = "", tip = "", icon = "") {
   const info = tip ? `<span class="info" tabindex="0" data-tip="${escapeAttr(tip)}">i</span>` : "";
-  return `<div class="tile"><div class="label">${label}${info}</div><div class="value">${value}</div><div class="delta">${delta}</div></div>`;
+  return `<div class="tile${icon ? " has-ico" : ""}"><div class="label">${icon ? ico(icon) : ""}${label}${info}</div><div class="value">${value}</div><div class="delta">${delta}</div></div>`;
 }
 function escapeAttr(s) { return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
 function deltaSpan(v, goodWhenNegative = true, fmt = Msigned) {
@@ -414,12 +447,12 @@ function renderSummary() {
     </ul>${termsNote}`;
 
   $("#summary-tiles").innerHTML = [
-    tile("Expected 15-year cost", M(r.risk.expected), `${deltaSpan(premium)} vs A`, "Mean present value of net cost across 2,000 simulated futures, 2027 to 2041."),
-    tile("Worst-5% average (CVaR 95)", M(r.risk.cvar95), `${deltaSpan(-cvarCut)} vs A`, "Average 15-year PV cost in the 100 worst of 2,000 futures. The budget-at-risk number a CFO cares about."),
-    tile("Price risk reduction", pct(r.risk.hedge_effectiveness), "Hedge effectiveness", "1 − sd(portfolio PV cost) / sd(strategy A PV cost)."),
-    tile("Levelized cost", `${usd(r.deterministic.levelized, 1)}/MWh`, `A: ${usd(a.deterministic.levelized, 1)}/MWh`, "Base-case PV cost ÷ PV of MWh consumed."),
-    tile("Hourly clean match", pct(r.matching.hourly_cfe), `Annual ${pct(r.matching.annual_matching)}`, "Σ min(clean MWh, load) each hour ÷ consumption."),
-    tile("Fixed-price share", pct(r.matching.fixed_price_share), `Floating ${pct(Math.max(0, 1 - r.matching.fixed_price_share))}`, "(Solar MWh + wind MWh + swap MWh) ÷ consumption. Above 100% means over-hedged in some hours."),
+    tile("Expected 15-year cost", M(r.risk.expected), `${deltaSpan(premium)} vs A`, "Mean present value of net cost across 2,000 simulated futures, 2027 to 2041.", "cost"),
+    tile("Worst-5% average (CVaR 95)", M(r.risk.cvar95), `${deltaSpan(-cvarCut)} vs A`, "Average 15-year PV cost in the 100 worst of 2,000 futures. The budget-at-risk number a CFO cares about.", "downside"),
+    tile("Price risk reduction", pct(r.risk.hedge_effectiveness), "Hedge effectiveness", "1 − sd(portfolio PV cost) / sd(strategy A PV cost).", "shield"),
+    tile("Levelized cost", `${usd(r.deterministic.levelized, 1)}/MWh`, `A: ${usd(a.deterministic.levelized, 1)}/MWh`, "Base-case PV cost ÷ PV of MWh consumed.", "tag"),
+    tile("Hourly clean match", pct(r.matching.hourly_cfe), `Annual ${pct(r.matching.annual_matching)}`, "Σ min(clean MWh, load) each hour ÷ consumption.", "clock"),
+    tile("Fixed-price share", pct(r.matching.fixed_price_share), `Floating ${pct(Math.max(0, 1 - r.matching.fixed_price_share))}`, "(Solar MWh + wind MWh + swap MWh) ÷ consumption. Above 100% means over-hedged in some hours.", "lock"),
   ].join("");
 
   frontierChart();
@@ -506,7 +539,7 @@ function renderWhy() {
     ? `<tr><td>${mv(r.move)}</td><td>${sd(r.d_expected)}</td><td>${sd(r.d_cvar95)}</td><td>${sd(r.d_score)}</td><td class="wrap">${cap(r.why_rejected)}</td></tr>`
     : `<tr><td>${mv(r.move)}</td><td>–</td><td>–</td><td>–</td><td class="wrap">${cap(r.note)}</td></tr>`).join("");
   $("#why-card").style.display = "";
-  $("#why-card").innerHTML = `<div class="card-head"><div><h2>Why the optimizer chose ${k}</h2><p class="sub">At the assumed (base-case) strikes. Every number is a 15-year present value across 2,000 futures.</p></div></div>
+  $("#why-card").innerHTML = `<div class="card-head"><div><h2>${ico("answer")}Why the optimizer chose ${k}</h2><p class="sub">At the assumed (base-case) strikes. Every number is a 15-year present value across 2,000 futures.</p></div></div>
     <div class="why-grid">
       <div>
         <h3>Objective</h3>

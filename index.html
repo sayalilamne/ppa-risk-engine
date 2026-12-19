@@ -19,7 +19,7 @@
       <div>
         <h1>Data Center Power Procurement &amp; PPA Risk Engine&nbsp;- Dashboard</h1>
         <p class="sub">250 MW AI data center, California</p>
-        <p class="lede">Compare procurement strategies. Price the contracts. Quantify the risk.</p>
+        <p class="lede"><b>A decision-making tool for energy procurement and finance teams</b> to choose how a data center buys power for 15 years: which contracts to sign, what they cost and how much price risk remains.</p>
       </div>
       <img class="mark" src="web/img/logo.svg" alt="" width="128" height="128" />
     </div>
@@ -41,17 +41,22 @@
 
 <div class="wrap">
   <main id="main">
-    <!-- ================= 0. INSTRUCTIONS ================= -->
-    <section class="page" id="page-instructions" aria-labelledby="h-instructions">
+    <!-- ================= 0. OVERVIEW ================= -->
+    <section class="page" id="page-overview" aria-labelledby="h-overview">
+      <div class="grid g-3 ov-grid">
+        <div class="card ov"><div class="ov-head"><i data-ico="problem" data-badge></i><small>The problem</small></div><div class="num">$1,413M</div><p>The worst-5% average 15-year bill if the campus buys all its power from the hourly market, against $659M expected. CAISO prices swing hard: 976 negative-price hours in 2025, and a solar MWh earned only 41% of the average price.</p></div>
+        <div class="card ov"><div class="ov-head"><i data-ico="target" data-badge></i><small>The target</small></div><div class="num">50% clean</div><p>Match at least half of annual use with clean energy (60% hour by hour for a 24/7 goal) and make the 15-year budget predictable, without overpaying for the hedge.</p></div>
+        <div class="card ov"><div class="ov-head"><i data-ico="answer" data-badge></i><small>The solution</small></div><div class="num">$1,413M → $912M</div><p>A <span class="hi">371 MW</span> wind VPPA plus a <span class="hi">125 MW</span> fixed-price block swap cuts the worst-5% cost by <span class="hi">$501M</span> and removes 95% of price risk. It costs $224M more on average, almost all from the assumed strike: about $9M at market-value strikes.</p></div>
+      </div>
       <div class="card how-card">
-      <h2 id="h-instructions">How to use it</h2>
+      <h2 id="h-overview">How to use it</h2>
       <ol class="how">
         <li><h3>Pick a clean-energy target</h3><p>Start on the <b>Executive summary</b>. Switch between 50% annual matching and 60% hourly (24/7) matching to see the recommended contract mix and what it costs.</p></li>
         <li><h3>Read the market</h3><p><b>Market intelligence assumptions</b> shows 2025 CAISO hourly prices, negative-price hours and why a solar MWh is worth less than a wind MWh.</p></li>
         <li><h3>Set the contract terms</h3><p>In the <b>PPA contract builder</b>, drag the strike sliders and choose the negative-price rule and physical or virtual delivery. Sliders unlock when the pill at the top says Live Python engine.</p></li>
         <li><h3>Build a portfolio</h3><p>The <b>Portfolio simulator</b> starts from strategies A to D24, or lets you set your own solar, wind and fixed-price swap shares. Every page updates.</p></li>
         <li><h3>Stress-test it</h3><p><b>Risk analysis results</b> runs your portfolio through 2,000 simulated 15-year futures and shows the downside (VaR and CVaR) and what drives it.</p></li>
-        <li><h3>Check the hours and the method</h3><p><b>Hourly energy analysis results</b> shows how much clean power arrives in the hour it is used. <b>Methodology &amp; sources</b> lists every formula, data source and assumption.</p></li>
+        <li><h3>Check the hours and the plan</h3><p><b>Hourly energy analysis results</b> shows how much clean power arrives in the hour it is used. <b>Recommendation &amp; delivery</b> turns the result into a decision memo with owners and timelines, and <b>Methodology &amp; sources</b> lists every formula, data source and assumption.</p></li>
       </ol>
       </div>
       <div class="card facts-card">
@@ -79,14 +84,16 @@
         </div>
       </div>
       <div class="card docs-card">
-        <h2>Read the full analysis</h2><p class="sub">The decision memo, the reasoning behind it and the model itself. Each opens in a new tab.</p>
+        <h2>Read full analysis</h2><p class="sub">The code, the methodology, the decision documents and a related project.</p>
         <div class="doc-links">
+            <a href="https://github.com/sayalilamne/ppa-risk-engine" target="_blank" rel="noopener"><b><span class="t">GitHub</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Find out more about the methodology, data sources and assumptions</span></a>
+            <a href="#method"><b><span class="t">Methodology &amp; sources</span>&#8288;<span class="arr" aria-hidden="true">→</span></b><span class="d">How each result is calculated, and its limits</span></a>
             <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/case_study.md" target="_blank" rel="noopener"><b><span class="t">Case study</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Recommendation, trade-offs and what to negotiate</span></a>
             <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/decision_log.md" target="_blank" rel="noopener"><b><span class="t">Decision log</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Modeling choices and why</span></a>
             <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/risk_register.md" target="_blank" rel="noopener"><b><span class="t">Risk register</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Procurement risks, owners and mitigations</span></a>
             <a href="https://github.com/sayalilamne/ppa-risk-engine/blob/main/docs/methodology.md" target="_blank" rel="noopener"><b><span class="t">Full methodology</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Data, formulas and limitations</span></a>
             <a href="https://github.com/sayalilamne/ppa-risk-engine/raw/main/outputs/finance/ppa_financial_model.xlsx" target="_blank" rel="noopener"><b><span class="t">Excel model (.xlsx download)</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Live-formula 15-year model</span></a>
-            <a href="https://github.com/sayalilamne/energy-market-analysis" target="_blank" rel="noopener"><b><span class="t">Related project: Energy mix decision matrix</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Decides which generation to build; this project decides how to buy the power</span></a>
+            <a href="https://sayalilamne.com/energy-market-analysis/" target="_blank" rel="noopener"><b><span class="t">Related project: Data center energy mix</span>&#8288;<span class="arr" aria-hidden="true">↗</span></b><span class="d">Decides what to build for the same campus; this project decides how to buy the power</span></a>
         </div>
       </div>
       <button class="btn primary" data-go="summary">Open the dashboard <span aria-hidden="true">→</span></button>
@@ -115,16 +122,16 @@
       <div class="tiles" id="summary-tiles"></div>
       <div class="grid g-2">
         <div class="card span-2">
-          <div class="card-head"><div><h2>Strategy comparison</h2><p class="sub">15-year present value at a 7.5% discount rate, contracts 2027 to 2041. CVaR 95 is the average cost in the worst 5% of futures.</p></div></div>
+          <div class="card-head"><div><h2><i data-ico="options"></i>Strategy comparison</h2><p class="sub">15-year present value at a 7.5% discount rate, contracts 2027 to 2041. CVaR 95 is the average cost in the worst 5% of futures.</p></div></div>
           <div class="table-wrap" id="strategy-table"></div>
         </div>
         <div class="card span-2" id="why-card"></div>
         <div class="card">
-          <h2>Key risks</h2><p class="sub">What could make the recommendation wrong</p>
+          <h2><i data-ico="risk"></i>Key risks</h2><p class="sub">What could make the recommendation wrong</p>
           <ul class="risk-list" id="key-risks"></ul>
         </div>
         <div class="card">
-          <h2>Contract asks for negotiation</h2><p class="sub">Terms worth the most money, from the sensitivity analysis</p>
+          <h2><i data-ico="negotiate"></i>Contract asks for negotiation</h2><p class="sub">Terms worth the most money, from the sensitivity analysis</p>
           <ul class="risk-list" id="contract-asks"></ul>
         </div>
       </div>
@@ -296,7 +303,62 @@
       </div>
     </section>
 
-    <!-- ================= 7. METHOD ================= -->
+    <!-- ================= 7. RECOMMENDATION & DELIVERY ================= -->
+    <section class="page" id="page-delivery" aria-labelledby="h-delivery">
+      <div class="page-head">
+        <div class="eyebrow">Recommendation &amp; delivery</div>
+        <h2 class="page-title" id="h-delivery">What signing strategy D would take<span class="info title-info" tabindex="0" role="note" aria-label="A one-page decision memo for the procurement team, then what implementing the recommendation would take: owners, timelines and dependencies." data-tip="A one-page decision memo for the procurement team, then what implementing the recommendation would take: owners, timelines and dependencies."></span></h2>
+      </div>
+      <div class="card memo">
+        <h3><i data-ico="memo"></i>Decision memo</h3>
+        <dl class="memo-dl">
+          <dt>Decision</dt><dd>How should the campus buy its 1.82 TWh a year for 2027 to 2041: how much of the price to fix, with which contracts, and at what clean-energy level?</dd>
+          <dt>Problem</dt><dd>Buying everything from the CAISO market is cheapest on average ($659M, 15-year present value) but leaves a $1,413M worst-5% outcome. Prices swing hour to hour and go negative at midday; a solar MWh earned 41% of the average price in 2025.</dd>
+          <dt>Goals</dt><dd>At least 50% annual clean matching (60% hourly for a 24/7 goal), a predictable budget measured by the worst-5% average (CVaR 95), and fixed-price volume no higher than 120% of load.</dd>
+          <dt>Non-goals</dt><dd>Developer project finance (debt, tax equity, IRR), capacity and retail charges, and counterparty credit. Those sit with the seller-side model and treasury.</dd>
+        </dl>
+        <h3 class="gap-sm"><i data-ico="options"></i>Options</h3>
+        <p class="sub">15-year present value at a 7.5% discount rate, base-case terms, $M</p>
+        <div class="table-wrap"><table class="opts">
+          <thead><tr><th>Strategy</th><th class="wrap">What it is</th><th>Expected</th><th>CVaR 95</th><th>Clean, annual / hourly</th><th class="wrap">Main trade-off</th></tr></thead>
+          <tbody>
+            <tr><td><b>A. Business as usual</b></td><td class="wrap">Buy every MWh at the hourly price</td><td>$659M</td><td>$1,413M</td><td>0% / 0%</td><td class="wrap">Cheapest on average, fully exposed to price spikes</td></tr>
+            <tr><td><b>B. Fixed-price solar</b></td><td class="wrap">388 MW solar VPPA, 60% of load</td><td>$1,052M</td><td>$1,674M</td><td>60% / 43%</td><td class="wrap">Solar settles when prices are lowest, so it hedges only 18% of price risk</td></tr>
+            <tr><td><b>C. Diversified</b></td><td class="wrap">226 MW solar and 260 MW wind VPPAs, 70% of load</td><td>$1,037M</td><td>$1,464M</td><td>70% / 62%</td><td class="wrap">More clean energy, but floating evening hours keep 56% of the risk</td></tr>
+            <tr class="pick"><td><b>D. Risk-optimized</b></td><td class="wrap">371 MW wind VPPA and a 125 MW fixed-price block swap</td><td>$883M</td><td>$912M</td><td>50% / 40%</td><td class="wrap">Lowest downside; over-hedged in windy hours</td></tr>
+            <tr><td><b>D24. Risk-optimized 24/7</b></td><td class="wrap">194 MW solar and 297 MW wind VPPAs and a 104 MW swap</td><td>$1,036M</td><td>$1,090M</td><td>70% / 60%</td><td class="wrap">Meets the 24/7 floor for $152M more than D</td></tr>
+          </tbody>
+        </table></div>
+        <div class="rec">
+          <h3><i data-ico="recommend"></i>Recommendation</h3>
+          <p><span class="hi">Sign strategy D through a competitive RFP: a 371 MW wind VPPA and a 125 MW fixed-price block swap.</span> It cuts the worst-5% cost by $501M and removes 95% of price risk for a $224M expected premium. At market-value strikes that premium is about $9M, so negotiate the strike, not the structure. If the company commits to 24/7 clean energy, move to D24 instead ($152M more expected).</p>
+        </div>
+        <h3 class="gap-sm"><i data-ico="watch"></i>What to watch</h3>
+        <ul class="plain">
+          <li><b>Strike vs break-even.</b> The assumed $65/MWh wind strike is $26 above its $39 break-even, and each $10/MWh is about $80M of 15-year cost. Benchmark every offer before signing.</li>
+          <li><b>Low-price years.</b> If prices stay 30% below forecast, D costs $891M against $467M for market purchases, and the market is cheaper in 83% of futures. Report the hedge as insurance, not savings.</li>
+          <li><b>Wind output and basis.</b> Track actual wind output against P50, and the SP15-to-SCE price spread (+$2.19/MWh in 2025). Physical delivery or a basis swap removes the spread.</li>
+          <li><b>What the model leaves out.</b> Counterparty credit, collateral, project delays and CAISO rule changes. Cover them with credit limits and change-in-law clauses.</li>
+        </ul>
+      </div>
+      <div class="card memo">
+        <h3><i data-ico="owners"></i>What it would take</h3>
+        <p class="sub">Who owns each workstream, what it involves and what it depends on. Timelines are typical ranges, not quotes.</p>
+        <div class="table-wrap"><table class="owners">
+          <thead><tr><th>Workstream</th><th class="wrap">Owner</th><th class="wrap">What it involves</th><th class="wrap">Time</th><th class="wrap">Dependencies</th></tr></thead>
+          <tbody>
+            <tr><td class="wrap"><b>Approve the hedge policy</b></td><td class="wrap">CFO and board</td><td class="wrap">A risk budget for the expected premium, the hedge ratio and a CVaR limit</td><td class="wrap">1 to 3 months</td><td class="wrap">This model's results; the board calendar</td></tr>
+            <tr><td class="wrap"><b>Wind VPPA</b></td><td class="wrap">Procurement lead, legal</td><td class="wrap">RFP to wind developers; strike benchmarked against the $39 break-even; a "suspend" or $0 floor in negative hours; P90 or shaped-volume terms</td><td class="wrap">6 to 12 months</td><td class="wrap">Projects able to start delivering by 2027; developer offers</td></tr>
+            <tr><td class="wrap"><b>Block swap</b></td><td class="wrap">Treasury</td><td class="wrap">ISDA master agreement and credit support annex; quotes for a 125 MW flat swap at SP15 from several banks</td><td class="wrap">2 to 4 months</td><td class="wrap">Credit lines and collateral; forward prices</td></tr>
+            <tr><td class="wrap"><b>Accounting and settlement</b></td><td class="wrap">Controller</td><td class="wrap">Derivative or hedge-accounting treatment for the VPPA and swap; monthly settlement reconciliation</td><td class="wrap">Before first settlement</td><td class="wrap">Auditor sign-off</td></tr>
+            <tr><td class="wrap"><b>Clean-energy claims</b></td><td class="wrap">Sustainability lead</td><td class="wrap">Renewable energy certificates (RECs) delivered and retired in WREGIS; annual and hourly matching reported</td><td class="wrap">From first delivery</td><td class="wrap">REC terms in the contract; metered load and output</td></tr>
+            <tr><td class="wrap"><b>Monitoring</b></td><td class="wrap">Energy risk analyst</td><td class="wrap">Re-run the model each quarter with real quotes, forward prices and actual output; track CVaR against the limit</td><td class="wrap">Ongoing</td><td class="wrap">Market data and metering feeds</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ================= 8. METHOD ================= -->
     <section class="page" id="page-method" aria-labelledby="h-method">
       <div class="page-head">
         <div class="eyebrow">Methodology and sources</div>
