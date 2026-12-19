@@ -67,7 +67,22 @@ From the sensitivity analysis on D (one input at a time, 15-year PV):
 | Negative-price clause | For solar, "suspend" lifts the break-even strike from $16 to $28/MWh | Ask for suspension or a $0 floor on any solar contract. |
 | Delivery | Physical delivery saves $17M (D) to $26M (D24) by removing basis on matched hours | Ask for physical delivery to the SCE load zone, or a hub-to-load basis swap. |
 
-## 6. Risks and limitations
+## 6. What it would take
+
+Who owns each workstream if the company signs strategy D, and what it depends on. Timelines are typical ranges, not quotes. The dashboard's **Recommendation & delivery** page shows the same plan next to the decision memo and the options.
+
+| Workstream | Owner | What it involves | Time | Dependencies |
+|---|---|---|---|---|
+| Approve the hedge policy | CFO and board | A risk budget for the expected premium, the hedge ratio and a CVaR limit | 1 to 3 months | This model's results; the board calendar |
+| Wind VPPA | Procurement lead, legal | RFP to wind developers; strike benchmarked against the $39 break-even; a "suspend" or $0 floor in negative hours; P90 or shaped-volume terms | 6 to 12 months | Projects able to start delivering by 2027; developer offers |
+| Block swap | Treasury | ISDA master agreement and credit support annex; quotes for a 125 MW flat swap at SP15 from several banks | 2 to 4 months | Credit lines and collateral; forward prices |
+| Accounting and settlement | Controller | Derivative or hedge-accounting treatment for the VPPA and swap; monthly settlement reconciliation | Before first settlement | Auditor sign-off |
+| Clean-energy claims | Sustainability lead | Renewable energy certificates (RECs) delivered and retired in WREGIS; annual and hourly matching reported | From first delivery | REC terms in the contract; metered load and output |
+| Monitoring | Energy risk analyst | Re-run the model each quarter with real quotes, forward prices and actual output; track CVaR against the limit | Ongoing | Market data and metering feeds |
+
+**What to watch after signing:** offers against the break-even strike; low-price years, when the hedge pays out (the market is cheaper in 83% of simulated futures, so report the hedge as insurance, not savings); wind output against P50; and the SP15-to-SCE basis (+$2.19/MWh in 2025).
+
+## 7. Risks and limitations
 
 See the [risk register](risk_register.md). The main limitations of the model:
 
@@ -75,7 +90,7 @@ See the [risk register](risk_register.md). The main limitations of the model:
 - The driver volatilities are judgment-based, not fitted to a long history. Use the results to rank strategies and understand why, not as precise probabilities.
 - Counterparty credit, collateral, project delays, capacity costs and retail charges are out of scope.
 
-## 7. How the answer was built
+## 8. How the answer was built
 
 1. **Data:** CAISO OASIS day-ahead prices at the SP15 hub and SCE load zone (8,760 hours of 2025), ERA5 weather, modeled solar and wind output, a temperature-driven data center load.
 2. **Settlement engine:** hourly VPPA, physical PPA and block-swap settlements, with three negative-price rules, rolled into 15-year cash flows, NPV and levelized cost. Checked against a live-formula Excel model to the dollar.

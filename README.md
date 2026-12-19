@@ -4,7 +4,7 @@
 
 **[Open the live dashboard](https://sayalilamne.com/ppa-risk-engine/)** · [Case study](docs/case_study.md) · [Methodology](docs/methodology.md) · [Excel model](outputs/finance/ppa_financial_model.xlsx)
 
-A buyer-side decision engine for a hypothetical **250 MW AI data center in California** choosing how to buy electricity for **15 years (2027 to 2041)**. It prices five procurement strategies hour by hour on real 2025 CAISO market data, stress-tests them across 2,000 simulated futures, and recommends the mix with the best trade-off between expected cost, downside risk and clean energy.
+A buyer-side decision-making tool for **energy procurement and finance teams**, built around a hypothetical **250 MW AI data center in California** choosing how to buy electricity for **15 years (2027 to 2041)**. It prices five procurement strategies hour by hour on real 2025 CAISO market data, stress-tests them across 2,000 simulated futures, and recommends the mix with the best trade-off between expected cost, downside risk and clean energy.
 
 **The answer:** sign a **371 MW wind VPPA plus a 125 MW fixed-price block swap**. Expected 15-year cost rises from $659M (all market) to $883M, but the worst-5% average falls from $1,413M to $912M, and 95% of price risk is removed. Most of that premium is the assumed strike price: at market-value strikes the same structure costs only about $9M more than the market.
 

@@ -180,7 +180,7 @@ Prices, weather and generation all use the **same calendar year (2025)**, so cor
 | F11 | Monte Carlo over price level, volatility, generation (P50/P90), basis, capture-price erosion | 3 |
 | F12 | VaR 95, CVaR 95, hedge value per scenario, hedge effectiveness | 3 |
 | F13 | Optimizer for lowest expected cost, lowest CVaR, and a balanced objective; cost-vs-risk frontier | 3 |
-| F14 | Seven-page dashboard and a written recommendation | 4 |
+| F14 | Seven-page dashboard and a written recommendation (later extended: an overview page and a Recommendation & delivery page with owners and timelines) | 4 |
 | F15 | Physical/virtual switch per contract; strategies comparable under both structures | 3 |
 | F16 | Shape, volume and basis risk reported separately per contract and strategy (section 5a) | 3 |
 | F17 | Fixed vs floating share of consumption shown for every strategy | 4 |
@@ -196,7 +196,7 @@ Prices, weather and generation all use the **same calendar year (2025)**, so cor
 
 The dashboard should feel like a polished consumer product, inspired by Google's Material Design and Apple's Human Interface Guidelines. It takes their principles, not their logos, fonts or brand assets.
 
-- **Layout:** card-based, generous white space, one clear headline number per card, a simple top navigation for the pages (a how-to page plus seven analysis pages).
+- **Layout:** card-based, generous white space, one clear headline number per card, a simple top navigation for the pages (an overview page with the problem, target and solution, seven analysis pages and a Recommendation & delivery page).
 - **Typography:** a clean system font stack (system-ui, which renders as SF Pro on Apple devices and Roboto on Android, falling back to Inter), with a clear size hierarchy.
 - **Color:** a calm neutral base with a small, colorblind-safe accent palette. One fixed color per strategy everywhere. Light and dark mode.
 - **Charts:** thin lines, rounded bars, direct labels, hover tooltips, no chart junk. The cost-vs-risk frontier is the hero chart.
